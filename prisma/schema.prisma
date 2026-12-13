@@ -1,0 +1,130 @@
+// CafeOS starter schema — skeleton only, from CafeOS_Project_Context.md.
+// Every tenant-owned record carries restaurantId (tenant isolation).
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  KITCHEN
+  CASHIER
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  READY
+  SERVED
+  CANCELLED
+}
+
+model Restaurant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+  tables      CafeTable[]
+  categories  MenuCategory[]
+  items       MenuItem[]
+  orders      Order[]
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String?
+  passwordHash String?
+  createdAt    DateTime     @default(now())
+  memberships  Membership[]
+}
+
+model Membership {
+  id           String     @id @default(cuid())
+  userId       String
+  restaurantId String
+  role         Role
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, restaurantId])
+  @@index([restaurantId])
+}
+
+model CafeTable {
+  id           String     @id @default(cuid())
+  restaurantId String
+  number       Int
+  label        String?
+  qrToken      String     @unique @default(cuid())
+  isActive     Boolean    @default(true)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orders       Order[]
+
+  @@unique([restaurantId, number])
+}
+
+model MenuCategory {
+  id           String     @id @default(cuid())
+  restaurantId String
+  name         String
+  sortOrder    Int        @default(0)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items        MenuItem[]
+
+  @@index([restaurantId])
+}
+
+model MenuItem {
+  id           String        @id @default(cuid())
+  restaurantId String
+  categoryId   String?
+  name         String
+  description  String?
+  imageUrl     String?
+  pricePaisa   Int
+  isAvailable  Boolean       @default(true)
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  category     MenuCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  orderItems   OrderItem[]
+
+  @@index([restaurantId])
+}
+
+model Order {
+  id           String      @id @default(cuid())
+  restaurantId String
+  tableId      String?
+  status       OrderStatus @default(PLACED)
+  note         String?
+  totalPaisa   Int         @default(0)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table        CafeTable?  @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  items        OrderItem[]
+
+  @@index([restaurantId, status])
+}
+
+model OrderItem {
+  id             String    @id @default(cuid())
+  orderId        String
+  menuItemId     String?
+  nameSnapshot   String
+  pricePaisa     Int
+  quantity       Int       @default(1)
+  note           String?
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem       MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}
