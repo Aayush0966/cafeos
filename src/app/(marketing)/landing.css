@@ -1707,6 +1707,18 @@
     z-index: -1;
     pointer-events: none;
   }
+  /* Rain outside the window; see rain.ts. */
+  .rain {
+    position: absolute;
+    top: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    filter: blur(0.4px);
+    mask-image:
+      linear-gradient(transparent, #000 9%, #000 80%, transparent),
+      linear-gradient(90deg, transparent, #000 7%);
+    mask-composite: intersect;
+  }
   .end {
     left: 8%;
     top: 50%;

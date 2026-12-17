@@ -20,7 +20,9 @@ export default function Scenes({ order, update, go, open, stage }: Props) {
   }
   return (
     <>
-      <div className="dusk" aria-hidden="true"></div>
+      <div className="dusk" aria-hidden="true">
+        <canvas className="rain" />
+      </div>
       <div className="stage-bg" aria-hidden="true"></div>
       <div className="world" aria-hidden="true"></div>
       <div className="stage">
