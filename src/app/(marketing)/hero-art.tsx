@@ -79,87 +79,33 @@ export default function HeroArt() {
         />
       </svg>
 
-      <svg className="trail" viewBox="0 0 1672 941" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="gold" x1="0" y1="1" x2="1" y2="0">
-            <stop stopColor="#fff8e3" />
-            <stop offset=".69" stopColor="#ffe4bb" />
-            <stop offset="1" stopColor="#ffca97" stopOpacity="0" />
-          </linearGradient>
-          <path
-            id="thread"
-            pathLength="1"
-            d="M969 637C983 533 1025 514 1116 501S1450 485 1549 423Q1680 344 1627 238"
-          />
-        </defs>
-        <use
-          className="trace"
-          href="#thread"
-          stroke="url(#gold)"
-          strokeWidth="10"
-          opacity=".24"
-          style={{ filter: "blur(6px)" }}
-        />
-        <use
-          className="trace"
-          href="#thread"
-          stroke="url(#gold)"
-          strokeWidth="3.1"
-        />
-      </svg>
-      <div className="order">
-        <Image
-          unoptimized
-          src="/landing/cappuccino.webp"
-          width={414}
-          height={416}
-          alt=""
-        />
-        <div>
-          <small>Table 04</small>
-          <b>
-            Cappuccino <span>×1</span>
-          </b>
+      <div className="rail">
+        <div className="rail-head">
+          <span>Kitchen · Live</span>
+          <span>Kiln Coffee House · 07:42</span>
         </div>
-        <div className="state">Preparing</div>
-      </div>
-      <div className="order second">
-        <svg className="food" viewBox="0 0 60 60">
-          <g transform="rotate(-36 30 30)">
-            <rect x="5" y="14" width="50" height="33" rx="9" fill="#b77335" />
-            <rect x="7" y="15" width="46" height="29" rx="8" fill="#ffdf9d" />
-            <path d="M13 31q4-16 18-10t15 15q-14 11-33-5" fill="#90a448" />
-            <path
-              d="M20 23l-2 9m9-10-4 14m12-11-5 14m11-10-4 10"
-              stroke="#e0dd86"
-              strokeWidth="3"
-            />
-            <circle cx="26" cy="28" r="4" fill="#b54928" />
-          </g>
-        </svg>
-        <div>
-          <small>Table 07</small>
-          <b>
-            Avocado Toast <span>×1</span>
-          </b>
+        <div className="ticket on">
+          <b>04</b>
+          <strong>Cappuccino ×1</strong>
+          <span className="age">01:20</span>
+          <small>Oat milk · Croissant</small>
+          <span className="status">Preparing</span>
+          <i />
         </div>
-        <div className="state">In Kitchen</div>
-      </div>
-      <div className="order third">
-        <Image
-          unoptimized
-          alt=""
-          src="/landing/latte.webp"
-          width={414}
-          height={416}
-        />
-        <div>
-          <small>Table 02</small>
-          <b>
-            Iced Latte <span>×2</span>
-          </b>
+        <div className="ticket">
+          <b>07</b>
+          <strong>Avocado toast ×1</strong>
+          <span className="age">00:12</span>
+          <small>Kitchen</small>
+          <span className="status">New</span>
         </div>
-        <div className="state">✓ Ready</div>
+        <div className="ticket">
+          <b>02</b>
+          <strong>Iced latte ×2</strong>
+          <span className="age">03:04</span>
+          <small>Bar</small>
+          <span className="status ready">Ready</span>
+        </div>
       </div>
     </div>
   );
