@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { initialOrder, type Order } from "./demo";
 import Scenes from "./scenes";
 import Panel from "./panel";
+import { mountRain } from "./rain";
 import { mountTour } from "./tour";
 
 export default function Landing({ children }: { children: ReactNode }) {
@@ -18,6 +19,9 @@ export default function Landing({ children }: { children: ReactNode }) {
       setStage({ status, paid }),
     );
     tour.current = controller;
+    const stopRain = mountRain(
+      root.current!.querySelector<HTMLCanvasElement>(".rain")!,
+    );
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape") setMenu(false);
     }
@@ -25,6 +29,7 @@ export default function Landing({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener("keydown", escape);
       controller.dispose();
+      stopRain();
       tour.current = null;
     };
   }, []);
