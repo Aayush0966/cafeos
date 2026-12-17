@@ -60,6 +60,7 @@
     inset: 0;
     pointer-events: none;
     z-index: -2;
+    container-type: inline-size;
   }
   .machine {
     position: absolute;
@@ -76,33 +77,11 @@
       linear-gradient(0deg, #070503af, transparent 19%),
       linear-gradient(90deg, #04030240, transparent 53%);
   }
-  .trail {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    inset: 0;
-    z-index: 1;
-    color: #ffedce;
-    filter: drop-shadow(0 0 4px #ffb273) drop-shadow(0 0 12px #ff983d);
-  }
-  .trace {
-    stroke-dasharray: 1;
-    animation: trace 1.65s 0.16s ease-in-out both;
-  }
-  @keyframes trace {
-    from {
-      stroke-dashoffset: 1;
-    }
-    to {
-      stroke-dashoffset: 0;
-    }
-  }
   header,
   nav,
   .actions,
   .features,
-  .logo,
-  .order {
+  .logo {
     display: flex;
     align-items: center;
   }
@@ -215,146 +194,158 @@
     padding: 0 2.3em;
     height: 3.36em;
   }
-  .order {
+  /* Live kitchen tickets beside the pour; sized against the machine photo. */
+  .rail {
     position: absolute;
     z-index: 2;
-    border-radius: 1.1vw;
-    padding: 0 1.5vw 0 1.05vw;
-    gap: 0.87vw;
-    width: 22.6vw;
-    height: 11.55%;
-    left: 64.1%;
-    top: 46.1%;
-    background: linear-gradient(
-      110deg,
-      #765238e8,
-      #291e16f5 32%,
-      #120e0bf7 76%,
-      #372517ed
-    );
-    border: 1px solid #fbd4a0;
-    box-shadow:
-      inset 0 0 1.1vw #ffbd7830,
-      0 0 0.95vw #ffb56448,
-      0 0.65vw 1.1vw #0007;
-    font-size: 1.01vw;
-    transform: perspective(45vw) rotateY(-10deg) rotateX(9deg) skewX(-5deg);
-    transform-origin: center;
-    animation: appear 0.6s 0.55s both;
+    left: 72.6%;
+    top: 31.8%;
+    width: 22.5cqw;
+    font-size: 1.042cqw;
+    background: #120e0bf2;
+    border: 1px solid #f2e8dc24;
+    border-radius: 0.93em;
+    box-shadow: 0 2em 4em -1.3em #000c;
+    overflow: hidden;
+    color: #f5f0e9;
+    font-variant-numeric: tabular-nums;
+    animation: appear 0.6s 0.55s backwards;
   }
-  .order img,
-  .order .food {
-    width: 3.2vw;
-    height: 3.52vw;
-    border-radius: 0.45vw;
-    object-fit: cover;
-    box-shadow: 0 0.3vw 0.4vw #13090066;
+  .rail-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.93em 1.2em;
+    border-bottom: 1px solid #f2e8dc1a;
+    font-size: 0.8em;
+    color: #a99c8f;
   }
-  .order .food {
-    background: #251b12;
-    padding: 0.25vw;
-  }
-  .order small {
-    display: block;
-    color: #dfc5a7;
-    font-size: 0.71em;
-    margin-bottom: 0.63em;
-  }
-  .order b {
-    font-weight: 550;
-    white-space: nowrap;
-  }
-  .order b span {
-    font-weight: 350;
-    color: #f5dfc3;
-    margin-left: 0.26em;
-  }
-  .state {
+  .rail-head span:first-child {
     display: flex;
     align-items: center;
-    gap: 0.62em;
-    margin-left: auto;
-    border-radius: 100px;
-    background: #bd91542e;
-    padding: 0.75em 1.2em;
-    font-size: 0.75em;
-    white-space: nowrap;
-    color: #ffe3c2;
+    gap: 0.67em;
+    color: #f2e8dc;
+    font-weight: 500;
   }
-  .state:after {
+  .rail-head span:first-child:before {
     content: "";
-    border: 1px solid #d9a878;
+    width: 0.5em;
+    height: 0.5em;
     border-radius: 50%;
-    width: 0.8em;
-    height: 0.8em;
+    background: #8fbf8a;
   }
-  .second {
-    left: 73.35%;
-    top: 35%;
-    transform: scale(0.76) perspective(44vw) rotateY(-13deg) rotateX(6deg)
-      rotate(-3.5deg) skewX(-9deg);
-    filter: brightness(0.76);
-    border-color: #b0886175;
-    animation-delay: 0.96s;
+  .ticket {
+    display: grid;
+    grid-template-columns: 2.93em 1fr auto;
+    column-gap: 0.8em;
+    row-gap: 0.2em;
+    padding: 0.93em 1.2em;
+    border-bottom: 1px solid #f2e8dc12;
   }
-  .third {
-    left: 79.3%;
-    top: 26.1%;
-    transform: scale(0.59) perspective(44vw) rotateY(-13deg) rotateX(5deg)
-      rotate(-6deg) skewX(-9deg);
-    filter: brightness(0.64);
-    border-color: #98775470;
-    animation-delay: 1.25s;
+  .ticket:last-child {
+    border: 0;
   }
-  .second,
-  .third {
-    box-shadow:
-      0 0.7vw 2vw #0007,
-      inset 0 0 1vw #ffc28810;
-    background: linear-gradient(105deg, #5c412be8, #19140ef7 44%, #14110fee);
+  .ticket.on {
+    background: #e5bb9014;
   }
-  .third .state:after {
-    display: none;
+  .ticket b {
+    grid-row: span 2;
+    font:
+      400 1.73em/1 var(--moda),
+      Georgia,
+      serif;
+    color: #8c7f73;
   }
-  @keyframes appear {
-    from {
-      opacity: 0;
-      translate: 0 12px;
-    }
-    to {
-      opacity: 1;
-      translate: 0;
-    }
+  .ticket strong {
+    font-weight: 500;
   }
+  .ticket .age,
+  .ticket small {
+    font-size: 0.87em;
+    color: #a99c8f;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.45em;
+    font-size: 0.8em;
+    color: #a99c8f;
+  }
+  .status:before {
+    content: "";
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    box-sizing: border-box;
+  }
+  .ticket.on b,
+  .ticket.on .age,
+  .ticket.on .status {
+    color: var(--gold);
+  }
+  .ticket.on strong {
+    font-weight: 600;
+  }
+  .ticket.on .status:before {
+    background: currentColor;
+  }
+  .status.ready {
+    color: #a6d1a1;
+  }
+  .status.ready:before {
+    background: #8fbf8a;
+    border-color: #8fbf8a;
+  }
+  .ticket i {
+    grid-column: 2 / 4;
+    height: 2px;
+    margin-top: 0.53em;
+    border-radius: 1px;
+    background: linear-gradient(90deg, var(--gold) 44%, #f2e8dc1a 0);
+  }
+  /* Numbered chapter index along the bottom of the hero. */
   .features {
     position: absolute;
-    inset: auto 12.75% 4.45%;
-    justify-content: center;
+    inset: auto 4.86vw 3.3%;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1.67vw;
   }
   .features button {
-    flex-direction: column;
-    flex: 1;
-    gap: 0.62em;
-    font-size: clamp(14px, 0.96vw, 21px);
     position: relative;
-    color: #e2dcd2;
+    justify-content: flex-start;
+    align-items: baseline;
+    gap: 0.8em;
+    padding-top: 1.07em;
+    border-top: 1px solid #f2e8dc24;
+    font-size: clamp(14px, 1.04vw, 21px);
+    color: #c9bcae;
+    text-align: left;
+  }
+  .features button:first-child {
+    color: #f5f0e9;
+    border-color: #f2e8dc40;
+  }
+  .features button:first-child:after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: -1px;
+    width: 38%;
+    height: 1px;
+    background: var(--gold);
   }
   .features button:hover {
     color: #f5c695;
   }
-  .features svg {
-    color: #f4d3ad;
-    width: 1.76em;
-    height: 1.76em;
-    stroke-width: 1.35;
-  }
-  .features button + button:before {
-    content: "";
-    position: absolute;
-    left: 0;
-    height: 51%;
-    width: 1px;
-    background: #eaca9a33;
+  .features span {
+    font:
+      400 1.13em var(--moda),
+      Georgia,
+      serif;
+    color: var(--gold);
   }
   dialog {
     margin: auto;
@@ -452,18 +443,6 @@
       display: grid;
       gap: 3px;
     }
-    .order {
-      font-size: 1.7vw;
-      width: 35vw;
-      gap: 1.2vw;
-      border-radius: 2vw;
-      padding: 0 1.5vw;
-    }
-    .order img,
-    .order .food {
-      width: 5vw;
-      height: 5.3vw;
-    }
     .copy {
       position: relative;
       inset: auto;
@@ -503,13 +482,15 @@
       align-items: start;
       margin-top: -2vw;
     }
-    .features button {
-      font-size: clamp(11px, 2.4vw, 14px);
-      padding: 0 3px;
-      text-wrap: balance;
+    .features {
+      gap: 2.5vw;
     }
-    .features button + button:before {
-      top: 8px;
+    .features button {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.3em;
+      font-size: clamp(11px, 2.4vw, 14px);
+      text-wrap: balance;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -1082,12 +1063,14 @@
   }
   .bars i {
     flex: 1;
-    background: #a47e5b;
+    background: #6b5848;
     border-radius: 3px 3px 0 0;
   }
   .bars i:nth-child(3) {
-    background: #ffdea9;
-    box-shadow: 0 0 15px #fcaf5333;
+    background: var(--gold);
+  }
+  .stats div:last-child b {
+    color: var(--gold);
   }
   .dial {
     left: 78px;
@@ -1278,16 +1261,17 @@
     .features button {
       font-size: clamp(11px, 1.6svh, 15px);
     }
-    .order {
-      font-size: min(1.7vw, 0.9svh);
-      width: 23%;
-      padding: 0 2%;
-      gap: 3%;
+    .rail {
+      left: 60%;
+      top: 9%;
+      width: 38cqw;
+      font-size: 1.85cqw;
     }
-    .order img,
-    .order .food {
-      width: 16%;
-      height: 70%;
+    .ticket:last-child {
+      display: none;
+    }
+    .ticket:nth-child(3) {
+      border: 0;
     }
     .inDay nav {
       color: var(--ivory);
@@ -1605,14 +1589,8 @@
   &.is-static .dial span {
     display: none;
   }
-  &.is-static .order,
-  &.is-static .trace {
+  &.is-static .rail {
     animation: none;
-  }
-  &.is-static .art .order {
-    font-size: 1.04vw;
-    width: 23%;
-    height: 12%;
   }
   @media (max-width: 370px) {
     &.is-static .paper,
@@ -1624,9 +1602,6 @@
       font-size: 12px;
       padding: 7px 4px;
     }
-  }
-  .order {
-    animation-fill-mode: backwards;
   }
   .headline p,
   .copy p {
@@ -1731,6 +1706,18 @@
     opacity: 0;
     z-index: -1;
     pointer-events: none;
+  }
+  /* Rain outside the window; see rain.ts. */
+  .rain {
+    position: absolute;
+    top: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    filter: blur(0.4px);
+    mask-image:
+      linear-gradient(transparent, #000 9%, #000 80%, transparent),
+      linear-gradient(90deg, transparent, #000 7%);
+    mask-composite: intersect;
   }
   .end {
     left: 8%;
@@ -1935,5 +1922,19 @@
     width: 100%;
     height: 100%;
     stroke: none;
+  }
+}
+
+/* Keyframes stay at the top level: nested inside .cafe-landing they are
+   rejected by the CSS compiler, which then drops the block's own variables
+   and colours. */
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
   }
 }

@@ -225,13 +225,10 @@ export function mountTour(
     show(get(".copy"), start);
     show(get(".features"), 1 - ease(p, 0.008, 0.048));
     get(".copy").style.translate = "0 " + (start - 1) * 24 + "px";
-    get(".trail").style.opacity = String(start);
-    all(".order").forEach((el, i) => {
-      const out = ease(p, i ? 0.009 : 0.023, i ? 0.046 : 0.078);
-      el.style.opacity = String(1 - out);
-      el.style.translate =
-        out * (i ? 31 : -34) + "% " + out * (i ? -10 : 77) + "%";
-    });
+    const rail = get(".rail"),
+      out = ease(p, 0.009, 0.06);
+    rail.style.opacity = String(1 - out);
+    rail.style.translate = "0 " + out * 18 + "%";
     show(get(".end"), end);
     get(".signature path").style.strokeDashoffset = String(
       1 - ease(p, 0.928, 0.989),
@@ -376,7 +373,7 @@ export function mountTour(
     root.classList.add("is-static");
     hero.classList.remove("inDay");
     for (const el of all(
-      ".art,.stage,.scene,.copy,.features,.end,.headline,.device,.qr,.board,.active,.paper,.dial,.guest,.order,.trail,.signature path,.controls",
+      ".art,.stage,.scene,.copy,.features,.end,.headline,.device,.qr,.board,.active,.paper,.dial,.guest,.rail,.signature path,.controls",
     )) {
       el.style.cssText = "";
       el.inert = false;
