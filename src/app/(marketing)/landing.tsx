@@ -125,36 +125,23 @@ export default function Landing({ children }: { children: ReactNode }) {
           </section>
           <div className="features" aria-label="CafeOS features">
             <button onClick={() => go(1)}>
-              <svg viewBox="0 0 24 24">
-                <path d="M2 2h7v7H2zM15 2h7v7h-7zM2 15h7v7H2zM5 5h1v1H5zM18 5h1v1h-1zM5 18h1v1H5zM12 2v4m0 4v5h4v-3h5m-9 6v4h4v-4h3v3h3v-5M2 12h4m2 0h2" />
-              </svg>
-              QR Table Ordering
+              <span>01</span>
+              Table ordering
             </button>
             <button onClick={() => go(2)}>
-              <svg viewBox="0 0 24 24">
-                <path d="M5 14a4.6 4.6 0 1 1 3-8 4.4 4.4 0 0 1 8 0 4.6 4.6 0 1 1 3 8v7H5zM5 17h14" />
-              </svg>
-              Kitchen Display
+              <span>02</span>
+              Kitchen display
             </button>
             <button onClick={() => go(3)}>
-              <svg viewBox="0 0 24 24">
-                <rect x="2" y="4" width="20" height="16" rx="3" />
-                <path d="M2 9h20M6 16h4m5-1h3" />
-              </svg>
-              POS &amp; Payments
+              <span>03</span>
+              Payments
             </button>
             <button onClick={() => go(4)}>
-              <svg viewBox="0 0 24 24">
-                <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
-              </svg>
+              <span>04</span>
               Inventory
             </button>
             <button onClick={() => go(5)}>
-              <svg viewBox="0 0 24 24">
-                <rect x="3" y="12" width="4" height="10" rx="1" />
-                <rect x="10" y="3" width="4" height="19" rx="1" />
-                <rect x="17" y="8" width="4" height="14" rx="1" />
-              </svg>
+              <span>05</span>
               Analytics
             </button>
           </div>
