@@ -278,7 +278,7 @@ export default function Scenes({ order, update, go, open, stage }: Props) {
           <div className="surface shelf">
             <div className="splitline">
               <strong>Stock levels</strong>
-              <small>Recipe preview</small>
+              <small>After Table 04 · 08:12</small>
             </div>
             <div className="ingredient">
               <div className="splitline">
@@ -288,7 +288,7 @@ export default function Scenes({ order, update, go, open, stage }: Props) {
               <div className="meter">
                 <i></i>
               </div>
-              <small>4.2 kg left</small>
+              <small>4.2 kg left · about 230 shots</small>
             </div>
             <div className="ingredient">
               <div className="splitline">
@@ -299,7 +299,7 @@ export default function Scenes({ order, update, go, open, stage }: Props) {
                 <i></i>
               </div>
               <div className="splitline">
-                <small>2.1 L left</small>
+                <small>2.1 L left · about 13 drinks</small>
                 <small className="amber">Reorder suggested</small>
               </div>
             </div>
@@ -349,7 +349,7 @@ export default function Scenes({ order, update, go, open, stage }: Props) {
           <div className="surface summary">
             <div className="splitline">
               <strong>Daily overview</strong>
-              <small>Sample day</small>
+              <small>Kiln · sample day</small>
             </div>
             <div className="stats">
               <div>
