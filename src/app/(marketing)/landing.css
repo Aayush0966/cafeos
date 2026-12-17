@@ -1063,12 +1063,14 @@
   }
   .bars i {
     flex: 1;
-    background: #a47e5b;
+    background: #6b5848;
     border-radius: 3px 3px 0 0;
   }
   .bars i:nth-child(3) {
-    background: #ffdea9;
-    box-shadow: 0 0 15px #fcaf5333;
+    background: var(--gold);
+  }
+  .stats div:last-child b {
+    color: var(--gold);
   }
   .dial {
     left: 78px;
