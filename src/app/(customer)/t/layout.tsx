@@ -2,8 +2,11 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./guest.css";
 
-const moda = localFont({ src: "../../../fonts/bodoni.woff2", variable: "--moda" });
-const hanken = localFont({ src: "../../../fonts/hanken.woff2", variable: "--hanken" });
+const ysabeau = localFont({
+  src: "../../../fonts/ysabeau.woff2",
+  weight: "300 600",
+  variable: "--ysabeau",
+});
 
 export const metadata: Metadata = {
   title: { default: "Order from your table", template: "%s, order from your table" },
@@ -11,13 +14,11 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 export const viewport: Viewport = {
-  themeColor: "#17100b",
+  themeColor: "#45121f",
   colorScheme: "dark",
   viewportFit: "cover",
 };
 
 export default function Layout({ children }: LayoutProps<"/t">) {
-  return (
-    <div className={`guest ${moda.variable} ${hanken.variable}`}>{children}</div>
-  );
+  return <div className={`guest ${ysabeau.variable}`}>{children}</div>;
 }

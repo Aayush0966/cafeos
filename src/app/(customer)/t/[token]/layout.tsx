@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getCafe } from "@/lib/guest";
+import { Loading } from "./parts";
 import { TableProvider } from "./provider";
 
 export default function Layout({ children, params }: LayoutProps<"/t/[token]">) {
   return (
-    <Suspense fallback={<div className="loading" role="status" aria-label="Opening the menu" />}>
+    <Suspense fallback={<Loading label="Opening the menu" />}>
       <AtTable params={params}>{children}</AtTable>
     </Suspense>
   );
