@@ -60,7 +60,7 @@
     inset: 0;
     pointer-events: none;
     z-index: -2;
-    container-type: inline-size;
+    container-type: size;
   }
   .machine {
     position: absolute;
@@ -170,8 +170,12 @@
   h1 span {
     display: block;
     width: max-content;
+    transform: scaleX(1.0715);
     transform-origin: left;
     white-space: nowrap;
+  }
+  h1 span + span {
+    transform: scaleX(1.0935);
   }
   em {
     color: #d7ad7e;
@@ -514,14 +518,22 @@
     pointer-events: none;
   }
   .stage-bg {
-    background:
-      radial-gradient(
-        ellipse 54% 72% at var(--spot, 50%) 54%,
-        #513526a1,
-        transparent
-      ),
-      #0e0b09;
+    background: #0e0b09;
+    overflow: hidden;
     z-index: -3;
+  }
+  /* Three screens wide, so following the cup only moves a finished layer. */
+  .stage-bg:before {
+    content: "";
+    position: absolute;
+    inset: 0 -100%;
+    background: radial-gradient(
+      ellipse 18% 72% at 50% 54%,
+      #513526a1,
+      transparent
+    );
+    transform: translateX(var(--spot, 0));
+    will-change: transform;
   }
   .stage-bg:after {
     content: "";
@@ -553,6 +565,25 @@
   .copy,
   .features {
     z-index: 3;
+  }
+  /* Header and clock ease between the dark scenes and the daylight one. */
+  header,
+  .controls,
+  .logo svg,
+  time {
+    transition: color 0.35s;
+  }
+  .chapters button:after {
+    transition: background-color 0.35s;
+  }
+  .pill svg {
+    transition: translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .pill:hover svg {
+    translate: 3px 0;
+  }
+  .end .pill:hover svg {
+    translate: 0 3px;
   }
   .inDay header,
   .inDay .controls {
@@ -1063,6 +1094,8 @@
   }
   .bars i {
     flex: 1;
+    height: 100%;
+    transform-origin: bottom;
     background: #6b5848;
     border-radius: 3px 3px 0 0;
   }
@@ -1244,7 +1277,7 @@
       font-size: clamp(15px, 2.12svh, 20px);
     }
     h1 {
-      font-size: min(11.25vw, 6.7svh);
+      font-size: min(12.4vw, 7.2svh);
       margin-top: 2.7svh;
     }
     .actions {
@@ -1262,10 +1295,10 @@
       font-size: clamp(11px, 1.6svh, 15px);
     }
     .rail {
-      left: 60%;
+      left: 63.4%;
       top: 9%;
-      width: 38cqw;
-      font-size: 1.85cqw;
+      width: 35.6cqw;
+      font-size: 1.76cqw;
     }
     .ticket:last-child {
       display: none;
@@ -1504,7 +1537,7 @@
   }
   &.is-static .art {
     order: -1;
-    margin: 0 auto;
+    margin: 40px auto 0;
     width: min(100%, 920px);
     height: auto;
     aspect-ratio: 16/9;
@@ -1911,17 +1944,48 @@
     }
   }
 
-  .stillCup {
-    display: none;
+  /* The café section settles into place as it scrolls into view. */
+  @supports (animation-timeline: view()) {
+    #kiln figure,
+    .cafe-intro > * {
+      animation: settle linear both;
+      animation-timeline: view();
+      animation-range: entry 5% entry 75%;
+    }
   }
-  &:not(.has-cup) .stillCup,
-  &.is-static .stillCup {
-    display: block;
+  /* The cup before (or without) WebGL. --z is the cup's scale and matches
+     the hero pose in tour.ts, so the 3D cup lands exactly on top of it. */
+  .still {
+    --z: min(7.8cqw, 14cqh);
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    stroke: none;
+    z-index: 1;
+  }
+  .still img {
+    position: absolute;
+  }
+  .still-cup {
+    left: calc(59cqw - 2.9 * var(--z));
+    top: calc(80.4cqh - 1.843 * var(--z));
+    width: calc(5.8 * var(--z));
+    height: calc(2.1 * var(--z));
+  }
+  .still-pour {
+    left: calc(61.05cqw - 0.16 * var(--z));
+    top: 38.1cqh;
+    width: calc(0.32 * var(--z));
+    height: calc(42.3cqh - 1.333 * var(--z));
+  }
+  .world canvas {
+    opacity: 0;
+    transition: opacity 0.35s linear;
+  }
+  &.has-cup .world canvas {
+    opacity: 1;
+  }
+  &.has-cup .still {
+    opacity: 0;
+    transition: opacity 0.35s 0.3s linear;
   }
 }
 
@@ -1932,6 +1996,16 @@
   from {
     opacity: 0;
     translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    translate: 0 36px;
   }
   to {
     opacity: 1;

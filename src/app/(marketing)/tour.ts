@@ -1,5 +1,4 @@
 import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ease, sample } from "./timing";
 import type { buildCup } from "./cup";
 import { money, hourlySales } from "./demo";
@@ -8,9 +7,15 @@ type Cup = ReturnType<typeof buildCup>;
 type Metrics = {
   keys: number[][];
   origin: number[];
+  lift: number;
+  jugSize: number;
+  width: number;
+  range: number;
   k: number;
   dy: number;
 };
+// Seconds the picture takes to catch up with the scrollbar.
+const GLIDE = 0.17;
 export function mountTour(
   root: HTMLElement,
   onStage: (status: number, paid: boolean) => void,
@@ -18,23 +23,50 @@ export function mountTour(
   const get = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const all = (selector: string) =>
     Array.from(root.querySelectorAll<HTMLElement>(selector));
+  // Looked up once: these are styled on every frame of a scroll.
   const art = get(".art"),
     stage = get(".stage"),
     hero = get(".hero"),
-    scenes = all(".scene");
-  const track = get("#track");
+    world = get(".world"),
+    still = get(".still"),
+    track = get("#track"),
+    backdrop = get(".stage-bg"),
+    dusk = get(".dusk"),
+    copy = get(".copy"),
+    chapterIndex = get(".features"),
+    rail = get(".rail"),
+    closing = get(".end"),
+    signature = get(".signature path"),
+    controls = get(".controls"),
+    device = get(".device"),
+    qr = get(".qr"),
+    board = get(".board"),
+    activeTicket = get(".active"),
+    guestList = get(".guests"),
+    paper = get(".paper"),
+    trail = get("#send"),
+    branches = [get("#branch"), get("#branch2")],
+    dial = get(".dial"),
+    timer = get("#timer"),
+    drinks = get("#drinks"),
+    sale = get("#sales");
+  const scenes = all(".scene"),
+    headlines = scenes.map(
+      (scene) => scene.querySelector<HTMLElement>(".headline")!,
+    ),
+    leaders = all(".leaders span"),
+    bars = all(".bars i");
   const progress = root.querySelector("progress")!;
-  const sale = get("#sales");
   const rays = root.querySelectorAll("line");
-  const bars = all(".bars i");
   const listeners = new AbortController();
   const { signal } = listeners;
-  let cup: Cup | undefined,
-    trigger: ScrollTrigger | undefined,
-    playTween: gsap.core.Tween | undefined;
+  let cup: Cup | undefined, playTween: gsap.core.Tween | undefined;
   let flat = false,
     compact = false,
     nowP = 0,
+    speed = 0,
+    lastTime = 0,
+    touched = false,
     latest = -1,
     frame = 0,
     metrics: Metrics;
@@ -61,19 +93,8 @@ export function mountTour(
   const reduced = matchMedia(
     "(prefers-reduced-motion: reduce),(max-height:630px),(max-width:350px)",
   );
-  function fit() {
-    const width = get(".copy").clientWidth;
-    all("h1 span").forEach((line, i) => {
-      line.style.transform =
-        "scaleX(" +
-        (width * (compact || flat ? [0.88, 0.98][i] : [0.776, 0.856][i])) /
-          line.offsetWidth +
-        ")";
-    });
-  }
   function layout() {
     compact = smallView.matches;
-    fit();
     if (flat) return;
     const w = hero.clientWidth,
       h = hero.clientHeight;
@@ -84,12 +105,16 @@ export function mountTour(
       dy = (h - (compact ? 680 : 900) * k) / 2 + (compact ? 6 : 0);
     stage.style.transform =
       "translate(" + dx + "px," + dy + "px) scale(" + k + ")";
-    const ax = art.offsetLeft,
-      ay = art.offsetTop,
-      aw = art.offsetWidth,
-      ah = art.offsetHeight;
+    // Fractional sizes: rounding here would nudge the cup off its still.
+    const bounds = hero.getBoundingClientRect(),
+      box = art.getBoundingClientRect();
+    const ax = box.left - bounds.left,
+      ay = box.top - bounds.top,
+      aw = box.width,
+      ah = box.height;
+    // landing.css places the still image of the cup with the same numbers.
     const z = Math.min(aw * 0.078, ah * 0.14);
-    const start = [ax + aw * 0.547, ay + ah * 0.804 - z * 0.743, z, 5, 0, 0];
+    const start = [ax + aw * 0.59, ay + ah * 0.804 - z * 0.743, z, 5, 0, 0];
     const finishScale = compact
       ? Math.min(w * 0.245, h * 0.139)
       : Math.min(w * 0.108, h * 0.192);
@@ -106,8 +131,8 @@ export function mountTour(
       ? [
           [0.115, 222, 238, 67, 28, 26, 0],
           [0.224, 222, 238, 68, 32, 28, 0],
-          [0.3, 188, 264, 74, 13, 0, 0],
-          [0.376, 188, 264, 74, 13, 0, 0],
+          [0.3, 188, 286, 74, 13, 0, 0],
+          [0.376, 188, 286, 74, 13, 0, 0],
           [0.443, 188, 221, 65, 10, -27, 0],
           [0.517, 188, 221, 65, 10, -27, 0],
           [0.576, 153, 255, 52, 15, 3, 0],
@@ -142,7 +167,17 @@ export function mountTour(
       [0.959, ...finish],
       [1, ...finish],
     ];
-    metrics = { keys, origin: [ax + aw * 0.608, ay + ah * 0.377], k, dy };
+    metrics = {
+      keys,
+      origin: [ax + aw * 0.6105, ay + ah * 0.381],
+      lift: compact ? 0.52 : 0.98,
+      jugSize: compact ? 0.76 : 1,
+      width: w,
+      range: track.offsetHeight - h,
+      k,
+      dy,
+    };
+    cup?.resize(w, h);
     const paths = compact
       ? [
           "M315 625 C430 576 346 224 224 237 S15 312 145 481",
@@ -164,13 +199,14 @@ export function mountTour(
 
   function go(i: number) {
     stop();
+    touched = true;
     if (flat) {
-      (i === 0 ? hero : i === 6 ? get(".end") : scenes[i - 1]).scrollIntoView({
+      (i === 0 ? hero : i === 6 ? closing : scenes[i - 1]).scrollIntoView({
         block: "start",
       });
       return;
     }
-    const range = track.offsetHeight - hero.offsetHeight;
+    const { range } = metrics;
     const cursor = { y: scrollY },
       target = stops[i] * range;
     playTween = gsap.to(cursor, {
@@ -205,7 +241,8 @@ export function mountTour(
       el.style.opacity = String(0.12 + 0.88 * ease(f, i / 30, (i + 5) / 30));
     });
     bars.forEach(
-      (el, i) => (el.style.height = (hourlySales[i + 6] / 33) * 100 * f + "%"),
+      (el, i) =>
+        (el.style.transform = "scaleY(" + (hourlySales[i + 6] / 33) * f + ")"),
     );
   }
   let priorChapter = -1;
@@ -215,24 +252,18 @@ export function mountTour(
       start = 1 - ease(p, 0.024, 0.082),
       end = ease(p, 0.904, 0.96);
     hero.classList.toggle("inDay", day > 0.52);
-    get(".stage-bg").style.setProperty("--day", String(day));
-    get(".stage-bg").style.setProperty(
-      "--spot",
-      (pose[0] / hero.clientWidth) * 100 + "%",
-    );
+    backdrop.style.setProperty("--day", String(day));
+    backdrop.style.setProperty("--spot", pose[0] - metrics.width / 2 + "px");
     art.style.opacity = String(1 - ease(p, 0.035, 0.105));
-    get(".dusk").style.opacity = String(ease(p, 0.87, 0.952));
-    show(get(".copy"), start);
-    show(get(".features"), 1 - ease(p, 0.008, 0.048));
-    get(".copy").style.translate = "0 " + (start - 1) * 24 + "px";
-    const rail = get(".rail"),
-      out = ease(p, 0.009, 0.06);
+    dusk.style.opacity = String(ease(p, 0.87, 0.952));
+    show(copy, start);
+    show(chapterIndex, 1 - ease(p, 0.008, 0.048));
+    copy.style.translate = "0 " + (start - 1) * 24 + "px";
+    const out = ease(p, 0.009, 0.06);
     rail.style.opacity = String(1 - out);
     rail.style.translate = "0 " + out * 18 + "%";
-    show(get(".end"), end);
-    get(".signature path").style.strokeDashoffset = String(
-      1 - ease(p, 0.928, 0.989),
-    );
+    show(closing, end);
+    signature.style.strokeDashoffset = String(1 - ease(p, 0.928, 0.989));
     const chapter = [0.1, 0.26, 0.41, 0.55, 0.73, 0.88].filter(
       (t) => p >= t,
     ).length;
@@ -247,38 +278,33 @@ export function mountTour(
         else b.removeAttribute("aria-current");
       });
     }
-    show(get(".controls"), ease(p, 0.026, 0.065));
+    show(controls, ease(p, 0.026, 0.065));
     progress.value = p;
     scenes.forEach((el, i) => {
       const a = band(p, ...bounds[i]);
       show(el, a);
-      el.querySelector<HTMLElement>(".headline")!.style.translate =
-        "0 " + (1 - a) * 19 + "px";
+      headlines[i].style.translate = "0 " + (1 - a) * 24 + "px";
     });
-    get(".device").style.transform =
+    device.style.transform =
       "translateY(" + (1 - ease(p, 0.097, 0.158)) * 104 + "px)";
-    get(".qr").style.setProperty(
-      "--scan",
-      10 + ease(p, 0.116, 0.172) * 65 + "%",
-    );
-    get(".qr").style.setProperty(
+    qr.style.setProperty("--scan", 10 + ease(p, 0.116, 0.172) * 65 + "%");
+    qr.style.setProperty(
       "--lineAlpha",
       String(band(p, 0.112, 0.121, 0.166, 0.178)),
     );
-    get(".board").style.transform =
+    board.style.transform =
       "translateX(" + -70 * (1 - ease(p, 0.252, 0.302)) + "px)";
-    get(".active").style.opacity = String(ease(p, 0.268, 0.304));
-    const split = !get(".guests").classList.contains("unsplit");
+    activeTicket.style.opacity = String(ease(p, 0.268, 0.304));
+    const split = !guestList.classList.contains("unsplit");
     const separate = split ? ease(p, 0.43, 0.474) : 0;
     all(".guest").forEach(
       (el, i) => (el.style.translate = (i ? 1 : -1) * separate * 5 + "px 0"),
     );
-    get(".paper").style.clipPath =
+    paper.style.clipPath =
       "inset(0 0 " + 100 * (1 - ease(p, 0.405, 0.455)) + "% 0)";
-    const trail = get("#send");
     trail.style.strokeDashoffset = String(1 - ease(p, 0.202, 0.306));
     trail.style.opacity = String(band(p, 0.196, 0.22, 0.301, 0.329));
-    for (const line of [get("#branch"), get("#branch2")]) {
+    for (const line of branches) {
       line.style.strokeDashoffset = String(1 - ease(p, 0.432, 0.5));
       line.style.opacity = String(split ? band(p, 0.43, 0.451, 0.5, 0.519) : 0);
     }
@@ -295,7 +321,7 @@ export function mountTour(
       1.153 + 1.59 * exp + 0.28 * oat,
       1.085 + 1.59 * exp,
     ];
-    all(".leaders span").forEach((el, i) => {
+    leaders.forEach((el, i) => {
       const line = explode([0.617, 0.601, 0.585, 0.567][i]);
       el.style.opacity = String(line);
       el.style.setProperty("--draw", String(line));
@@ -309,13 +335,13 @@ export function mountTour(
         (compact ? 8 : 11) +
         "px";
     });
-    get(".dial").style.opacity = String(band(p, 0.751, 0.783, 0.85, 0.883));
+    dial.style.opacity = String(band(p, 0.751, 0.783, 0.85, 0.883));
     graph(p);
-    get("#timer").textContent =
+    timer.textContent =
       "01:" + String(Math.round(42 * ease(p, 0.265, 0.361))).padStart(2, "0");
     const f = ease(p, 0.754, 0.823);
     sale.textContent = money(Number(sale.dataset.total) * f);
-    get("#drinks").textContent = String(Math.round(214 * f));
+    drinks.textContent = String(Math.round(214 * f));
     setStage(p >= 0.398 ? 2 : p >= 0.361 ? 1 : 0, p > 0.504);
   }
   // React owns the demo state. Update it only when scrolling changes a status.
@@ -331,38 +357,69 @@ export function mountTour(
     if (!frame && !flat && !signal.aborted && !document.hidden)
       frame = requestAnimationFrame(draw);
   }
+  const target = () => Math.min(1, Math.max(0, scrollY / metrics.range));
+  // A critically damped spring: wheel notches arrive as steps, but the picture
+  // keeps its momentum between them and never overshoots. Returns true once
+  // it has caught up.
+  function follow(dt: number) {
+    const goal = target(),
+      omega = 2 / GLIDE,
+      x = omega * dt,
+      decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x),
+      gap = nowP - goal,
+      pull = (speed + omega * gap) * dt;
+    speed = (speed - omega * pull) * decay;
+    nowP = goal + (gap + pull) * decay;
+    if (Math.abs(nowP - goal) > 0.00002 || Math.abs(speed) > 0.0002)
+      return false;
+    nowP = goal;
+    speed = 0;
+    return true;
+  }
   function draw(time: number) {
     frame = 0;
     if (flat || !metrics) return;
+    const settled = follow(
+      lastTime ? Math.min(0.05, (time - lastTime) / 1000) : 1 / 60,
+    );
     const p = nowP,
       pose = sample(p, metrics.keys);
     if (p !== latest) {
       compose(p, pose);
       latest = p;
     }
-    if (!cup) return;
-    try {
-      cup.paint(
-        p,
-        pose,
-        metrics.origin,
-        time,
-        band(p, 0.398, 0.445, 0.516, 0.555),
-      );
-      if (!root.classList.contains("has-cup")) root.classList.add("has-cup");
-    } catch {
-      staticMode();
-      return;
+    // Steam and the pours keep moving while the page is at rest.
+    const alive = !!cup && (p < 0.083 || (p > 0.246 && p < 0.402));
+    lastTime = settled && !alive ? 0 : time;
+    if (cup) {
+      try {
+        cup.paint(p, pose, metrics, time, band(p, 0.398, 0.445, 0.516, 0.555));
+      } catch {
+        staticMode();
+        return;
+      }
+      if (!root.classList.contains("has-cup")) {
+        // The still only lines up with the cup at the very top of the page.
+        if (p > 0.022) still.style.transition = "none";
+        root.classList.add("has-cup");
+      }
     }
-    // Steam and the pour are the only effects that move while scrolling stops.
-    if (p < 0.083 || (p > 0.28 && p < 0.371)) request();
+    if (!settled || alive) request();
+  }
+  function scrolled() {
+    if (flat || !metrics) return;
+    // Restoring the position after a reload is not a scroll to animate.
+    if (!touched) {
+      nowP = target();
+      speed = 0;
+    }
+    request();
   }
   function release() {
     stop();
     cancelAnimationFrame(frame);
     frame = 0;
-    trigger?.kill();
-    trigger = undefined;
+    lastTime = 0;
     cup?.dispose();
     cup = undefined;
     root.classList.remove("has-cup");
@@ -373,16 +430,15 @@ export function mountTour(
     root.classList.add("is-static");
     hero.classList.remove("inDay");
     for (const el of all(
-      ".art,.stage,.scene,.copy,.features,.end,.headline,.device,.qr,.board,.active,.paper,.dial,.guest,.rail,.signature path,.controls",
+      ".art,.stage,.scene,.copy,.features,.end,.headline,.device,.qr,.board,.active,.paper,.dial,.guest,.rail,.still,.signature path,.controls",
     )) {
       el.style.cssText = "";
       el.inert = false;
     }
     graph(1);
-    fit();
     setStage(0, false);
     sale.textContent = money(Number(sale.dataset.total));
-    get("#drinks").textContent = "214";
+    drinks.textContent = "214";
   }
   function refresh() {
     latest = -1;
@@ -402,29 +458,12 @@ export function mountTour(
     root.classList.remove("is-static");
     priorChapter = -1;
     resize();
-    gsap.registerPlugin(ScrollTrigger);
-    trigger = ScrollTrigger.create({
-      trigger: track,
-      start: "top top",
-      end: () => "+=" + (track.offsetHeight - hero.offsetHeight),
-      scrub: 0.42,
-      animation: gsap.to(
-        { position: 0 },
-        {
-          position: 1,
-          duration: 1,
-          ease: "none",
-          onUpdate() {
-            nowP = this.progress();
-            request();
-          },
-        },
-      ),
-    });
+    scrolled();
     try {
       const { buildCup } = await import("./cup");
       if (signal.aborted || flat || cup) return;
-      cup = buildCup(get(".world"), request);
+      cup = buildCup(world);
+      cup.resize(hero.clientWidth, hero.clientHeight);
       cup.canvas.addEventListener("webglcontextlost", staticMode, {
         once: true,
         signal,
@@ -435,18 +474,27 @@ export function mountTour(
     }
   }
   for (const event of ["wheel", "touchstart", "keydown", "pointerdown"]) {
-    window.addEventListener(event, stop, { passive: true, signal });
+    window.addEventListener(
+      event,
+      () => {
+        touched = true;
+        stop();
+      },
+      { passive: true, signal },
+    );
   }
+  window.addEventListener("scroll", scrolled, { passive: true, signal });
   window.addEventListener("resize", resize, { signal });
   reduced.addEventListener("change", start, { signal });
   document.addEventListener(
     "visibilitychange",
-    () => (document.hidden ? stop() : request()),
+    () => {
+      lastTime = 0;
+      if (document.hidden) stop();
+      else request();
+    },
     { signal },
   );
-  document.fonts.ready.then(() => {
-    if (!signal.aborted) resize();
-  });
   start();
   return {
     go,
