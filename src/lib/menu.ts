@@ -29,7 +29,6 @@ export type Item = {
 export type Category = { id: string; name: string; items: Item[] };
 export type Cafe = {
   name: string;
-  heroImage: string | null;
   priceNote: string | null;
   table: number;
   categories: Category[];

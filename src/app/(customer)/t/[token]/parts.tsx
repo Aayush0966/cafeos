@@ -1,15 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { money } from "@/lib/menu";
+import Link from "next/link";
 import { useTable } from "./provider";
 
 const paths = {
-  plus: "M12 5v14M5 12h14",
-  back: "m14.5 5-7 7 7 7",
+  back: "m14 6-6 6 6 6",
+  search: "M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0m-1.5 5 4.5 4.5",
   close: "m6 6 12 12M18 6 6 18",
-  check: "m5 12.5 4.5 4.5L19 7.5",
-  search: "M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0m-1.7 4.8 4.7 4.7",
+  less: "M7 12h10",
+  more: "M7 12h10M12 7v10",
 };
 export const Icon = ({ name }: { name: keyof typeof paths }) => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -17,77 +17,98 @@ export const Icon = ({ name }: { name: keyof typeof paths }) => (
   </svg>
 );
 
-/** A dish photo. Cafés may host their own, which are served as they are. */
-export function Photo({
-  src,
-  alt,
+/**
+ * A dish, filling a round plate. Pictures cut to the plate's edge look best;
+ * any other photo is cropped to a circle, and a dish without one gets its name
+ * on bare clay. Cafés may host their own pictures, which are served as they are.
+ */
+export function Face({
+  name,
+  image,
   sizes,
   eager,
+  className = "",
 }: {
-  src: string;
-  alt: string;
+  name: string;
+  image: string | null;
   sizes: string;
   eager?: boolean;
+  className?: string;
 }) {
+  if (!image) return <span className={`face face-named ${className}`}>{name}</span>;
   return (
     <Image
-      src={src}
-      alt={alt}
+      className={`face ${className}`}
+      src={image}
+      alt=""
       fill
       sizes={sizes}
       loading={eager ? "eager" : "lazy"}
-      fetchPriority={eager ? "high" : "auto"}
-      unoptimized={!src.startsWith("/")}
+      unoptimized={!image.startsWith("/")}
+      draggable={false}
     />
   );
 }
 
+/** The stone itself. It is the largest thing on every screen, so it loads first. */
+export const Stone = () => (
+  <div className="stone">
+    <Image
+      src="/guest/table.webp"
+      alt=""
+      fill
+      sizes="(max-width: 759px) 160vw, 86vw"
+      loading="eager"
+      fetchPriority="high"
+      draggable={false}
+    />
+  </div>
+);
+
 export function Stepper({
   value,
-  min = 1,
+  min = 0,
   max,
-  what,
+  less,
+  more,
   onChange,
 }: {
   value: number;
   min?: number;
   max: number;
-  what: string;
+  less: string;
+  more: string;
   onChange: (value: number) => void;
 }) {
   return (
-    <div className="stepper" role="group" aria-label={`How many: ${what}`}>
+    <div className="stepper">
       <button
         type="button"
-        aria-label={`One less: ${what}`}
+        aria-label={less}
         disabled={value <= min}
         onClick={() => onChange(value - 1)}
       >
-        −
+        <Icon name="less" />
       </button>
       <output aria-live="polite">{value}</output>
       <button
         type="button"
-        aria-label={`One more: ${what}`}
+        aria-label={more}
         disabled={value >= max}
         onClick={() => onChange(value + 1)}
       >
-        +
+        <Icon name="more" />
       </button>
     </div>
   );
 }
 
-export const items = (count: number) => (count === 1 ? "1 item" : `${count} items`);
-
-export function Total({ label, amount }: { label: string; amount: number }) {
-  return (
-    <div className="total">
-      <span>{label}</span>
-      <strong>{money(amount)}</strong>
-    </div>
-  );
-}
+export const BackTo = ({ href, children }: { href: string; children: string }) => (
+  <Link className="back" href={href}>
+    <Icon name="back" />
+    {children}
+  </Link>
+);
 
 export function Offline() {
   return useTable().online ? null : (
@@ -96,3 +117,8 @@ export function Offline() {
     </p>
   );
 }
+
+/** A plate taking its glaze, while something is on its way. */
+export const Loading = ({ label }: { label: string }) => (
+  <div className="loading" role="status" aria-label={label} />
+);

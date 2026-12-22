@@ -94,7 +94,6 @@ export async function getCafe(token: string): Promise<Cafe | null> {
   ];
   return {
     name: table.restaurant.name,
-    heroImage: table.restaurant.heroImageUrl,
     priceNote: table.restaurant.priceNote,
     table: table.number,
     categories: menu.filter((category) => category.items.length),
@@ -114,7 +113,10 @@ const visitInclude = {
     include: {
       items: {
         orderBy: { position: "asc" },
-        include: { options: { orderBy: { position: "asc" } } },
+        include: {
+          options: { orderBy: { position: "asc" } },
+          menuItem: { select: { imageUrl: true } },
+        },
       },
     },
   },
@@ -212,6 +214,7 @@ export async function readVisit(
       lines: order.items.map((item) => ({
         id: item.id,
         name: item.nameSnapshot,
+        image: item.menuItem?.imageUrl ?? null,
         detail: [
           describe(item.options.map((option) => option.nameSnapshot)),
           item.note,
