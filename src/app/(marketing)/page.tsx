@@ -6,12 +6,12 @@ import "./landing.css";
 
 const moda = localFont({
   src: [
-    { path: "./bodoni.woff2", style: "normal" },
-    { path: "./bodoni-italic.woff2", style: "italic" },
+    { path: "../../fonts/bodoni.woff2", style: "normal" },
+    { path: "../../fonts/bodoni-italic.woff2", style: "italic" },
   ],
   variable: "--moda",
 });
-const hanken = localFont({ src: "./hanken.woff2", variable: "--hanken" });
+const hanken = localFont({ src: "../../fonts/hanken.woff2", variable: "--hanken" });
 
 export const metadata: Metadata = {
   title: "CafeOS — A smarter way to run your café",
