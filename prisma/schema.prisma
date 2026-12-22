@@ -1,4 +1,4 @@
-// CafeOS starter schema — skeleton only, from CafeOS_Project_Context.md.
+// CafeOS schema. Product background: CafeOS_Project_Context.md.
 // Every tenant-owned record carries restaurantId (tenant isolation).
 generator client {
   provider = "prisma-client-js"
@@ -24,10 +24,27 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum BillSplit {
+  WHOLE
+  ITEMS
+  EVEN
+}
+
+enum PayMethod {
+  CASH
+  CARD
+  QR
+}
+
 model Restaurant {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
+  id           String  @id @default(cuid())
+  name         String
+  slug         String  @unique
+  /// IANA name; order times are shown in the café's own time.
+  timezone     String  @default("Asia/Kathmandu")
+  heroImageUrl String?
+  /// Shown under totals, e.g. "Tax and service are already included."
+  priceNote    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -35,6 +52,8 @@ model Restaurant {
   tables      CafeTable[]
   categories  MenuCategory[]
   items       MenuItem[]
+  modifiers   ModifierGroup[]
+  visits      Visit[]
   orders      Order[]
 }
 
@@ -68,6 +87,7 @@ model CafeTable {
   isActive     Boolean    @default(true)
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   orders       Order[]
+  visits       Visit[]
 
   @@unique([restaurantId, number])
 }
@@ -84,47 +104,165 @@ model MenuCategory {
 }
 
 model MenuItem {
-  id           String        @id @default(cuid())
+  id           String              @id @default(cuid())
   restaurantId String
   categoryId   String?
   name         String
   description  String?
   imageUrl     String?
   pricePaisa   Int
-  isAvailable  Boolean       @default(true)
-  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  category     MenuCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  isAvailable  Boolean             @default(true)
+  sortOrder    Int                 @default(0)
+  restaurant   Restaurant          @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  category     MenuCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  modifiers    MenuItemModifier[]
   orderItems   OrderItem[]
 
   @@index([restaurantId])
+}
+
+/// A choice guests make about an item, such as size or milk. Shared by many items.
+model ModifierGroup {
+  id           String             @id @default(cuid())
+  restaurantId String
+  name         String
+  minSelect    Int                @default(0)
+  maxSelect    Int                @default(1)
+  restaurant   Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  options      ModifierOption[]
+  items        MenuItemModifier[]
+
+  @@index([restaurantId])
+}
+
+model ModifierOption {
+  id          String        @id @default(cuid())
+  groupId     String
+  name        String
+  /// Extra detail shown when the option costs nothing more, e.g. "180 ml".
+  hint        String?
+  pricePaisa  Int           @default(0)
+  isDefault   Boolean       @default(false)
+  isAvailable Boolean       @default(true)
+  sortOrder   Int           @default(0)
+  group       ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+}
+
+model MenuItemModifier {
+  menuItemId String
+  groupId    String
+  sortOrder  Int           @default(0)
+  menuItem   MenuItem      @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  group      ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, groupId])
+  @@index([groupId])
+}
+
+/// One party's stay at a table: every order placed until the bill is settled.
+model Visit {
+  id           String        @id @default(cuid())
+  restaurantId String
+  tableId      String
+  /// Equals tableId while the visit is open and null once closed, so the
+  /// database itself allows only one open visit per table.
+  openTableId  String?       @unique
+  openedAt     DateTime      @default(now())
+  lastOrderAt  DateTime      @default(now())
+  closedAt     DateTime?
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table        CafeTable     @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  orders       Order[]
+  billRequests BillRequest[]
+
+  @@index([restaurantId, closedAt])
+  @@index([tableId, openedAt])
 }
 
 model Order {
   id           String      @id @default(cuid())
   restaurantId String
   tableId      String?
+  visitId      String?
+  /// Random id kept in the guest's browser cookie. Not an account.
+  guestKey     String?
+  /// Made by the browser for each order; a retry with the same key returns the same order.
+  clientKey    String?     @unique
   status       OrderStatus @default(PLACED)
   note         String?
   totalPaisa   Int         @default(0)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+  acceptedAt   DateTime?
+  preparingAt  DateTime?
+  readyAt      DateTime?
+  servedAt     DateTime?
+  cancelledAt  DateTime?
   restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   table        CafeTable?  @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  visit        Visit?      @relation(fields: [visitId], references: [id], onDelete: SetNull)
   items        OrderItem[]
 
   @@index([restaurantId, status])
+  @@index([visitId])
 }
 
 model OrderItem {
-  id             String    @id @default(cuid())
-  orderId        String
-  menuItemId     String?
-  nameSnapshot   String
-  pricePaisa     Int
-  quantity       Int       @default(1)
-  note           String?
-  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  menuItem       MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  id           String              @id @default(cuid())
+  orderId      String
+  menuItemId   String?
+  position     Int                 @default(0)
+  nameSnapshot String
+  /// Price of one, chosen options included.
+  pricePaisa   Int
+  quantity     Int                 @default(1)
+  note         String?
+  order        Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem     MenuItem?           @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  options      OrderItemOption[]
+  billRequests BillRequestItem[]
 
   @@index([orderId])
+}
+
+/// The options as they were named and priced when ordered.
+model OrderItemOption {
+  id           String    @id @default(cuid())
+  orderItemId  String
+  position     Int       @default(0)
+  nameSnapshot String
+  pricePaisa   Int
+  orderItem    OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@index([orderItemId])
+}
+
+/// A guest asking to pay. It is not a payment: staff take and record that.
+model BillRequest {
+  id          String            @id @default(cuid())
+  visitId     String
+  guestKey    String
+  split       BillSplit
+  people      Int               @default(1)
+  method      PayMethod
+  amountPaisa Int
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  visit       Visit             @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  items       BillRequestItem[]
+
+  @@unique([visitId, guestKey])
+}
+
+model BillRequestItem {
+  requestId   String
+  orderItemId String
+  quantity    Int
+  request     BillRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  orderItem   OrderItem   @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, orderItemId])
+  @@index([orderItemId])
 }
