@@ -42,6 +42,7 @@ model Restaurant {
   slug         String  @unique
   /// IANA name; order times are shown in the café's own time.
   timezone     String  @default("Asia/Kathmandu")
+  /// A photo of the café itself. No guest screen shows it at the moment.
   heroImageUrl String?
   /// Shown under totals, e.g. "Tax and service are already included."
   priceNote    String?

@@ -1,5 +1,6 @@
 // Adds the sample café, Kiln Coffee House, once. Safe to run again: a café that
-// is already there is left alone.
+// is already there keeps everything it has, and only gets pictures for sample
+// dishes that have none of their own.
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
@@ -12,20 +13,19 @@ type Dish = {
   name: string;
   description: string;
   rupees: number;
-  image?: string;
   milk?: boolean;
   soldOut?: boolean;
 };
 const menu: Record<string, Dish[]> = {
   Coffee: [
-    { name: "Cappuccino", description: "Double espresso under close, silky foam", rupees: 320, image: "/landing/cappuccino.webp", milk: true },
+    { name: "Cappuccino", description: "Double espresso under close, silky foam", rupees: 320, milk: true },
     { name: "Flat white", description: "Two ristretto shots, thin foam", rupees: 340, milk: true },
     { name: "Gulmi pour over", description: "Orange, honey, black tea", rupees: 420 },
     { name: "Espresso", description: "Our house blend, 18 grams", rupees: 180 },
     { name: "Mocha", description: "Dark chocolate melted into the shot", rupees: 380, milk: true },
   ],
   Iced: [
-    { name: "Iced americano", description: "Long, dark and very cold", rupees: 280, image: "/landing/latte.webp" },
+    { name: "Iced americano", description: "Long, dark and very cold", rupees: 280 },
     { name: "Iced latte", description: "Milk first, espresso on top", rupees: 350, milk: true },
     { name: "Coffee lemonade", description: "Cold brew, lemon, a little salt", rupees: 360 },
   ],
@@ -35,7 +35,7 @@ const menu: Record<string, Dish[]> = {
     { name: "Ginger, lemon, honey", description: "No caffeine", rupees: 200 },
   ],
   Bakery: [
-    { name: "Almond croissant", description: "Filled, then baked a second time", rupees: 310, image: "/landing/croissant.webp" },
+    { name: "Almond croissant", description: "Filled, then baked a second time", rupees: 310 },
     { name: "Banana bread", description: "Toasted, with salted butter", rupees: 220 },
     { name: "Cinnamon roll", description: "Back tomorrow morning", rupees: 260, soldOut: true },
   ],
@@ -48,6 +48,9 @@ const menu: Record<string, Dish[]> = {
 
 const slug = "kiln-coffee-house";
 const token = (table: number) => `kiln-table-${table}`;
+/** Pictures are named after the dish: "Ginger, lemon, honey" is ginger-lemon-honey. */
+const picture = (name: string) =>
+  `/dishes/${name.toLowerCase().replace(/[^a-z]+/g, "-")}.webp`;
 
 async function addCafe() {
   await prisma.$transaction(async (tx) => {
@@ -55,7 +58,6 @@ async function addCafe() {
       data: {
         name: "Kiln Coffee House",
         slug,
-        heroImageUrl: "/landing/kiln.webp",
         priceNote: "Tax and service are already included.",
         // Real tables get a random token; these are readable so the demo has
         // links that are easy to share.
@@ -105,7 +107,7 @@ async function addCafe() {
             categoryId: category.id,
             name: dish.name,
             description: dish.description,
-            imageUrl: dish.image,
+            imageUrl: picture(dish.name),
             pricePaisa: dish.rupees * 100,
             isAvailable: !dish.soldOut,
             sortOrder: i,
@@ -120,10 +122,31 @@ async function addCafe() {
   }, { maxWait: 10000, timeout: 30000 });
 }
 
+/** For a café added before its menu had pictures, or with the first few it had. */
+async function addPictures(restaurantId: string) {
+  let added = 0;
+  for (const { name } of Object.values(menu).flat()) {
+    const { count } = await prisma.menuItem.updateMany({
+      where: {
+        restaurantId,
+        name,
+        OR: [{ imageUrl: null }, { imageUrl: { startsWith: "/landing/" } }],
+      },
+      data: { imageUrl: picture(name) },
+    });
+    added += count;
+  }
+  return added;
+}
+
 try {
-  if (await prisma.restaurant.findUnique({ where: { slug } }))
-    console.log("Kiln Coffee House is already in this database. Nothing changed.");
-  else {
+  const cafe = await prisma.restaurant.findUnique({ where: { slug } });
+  if (cafe) {
+    const added = await addPictures(cafe.id);
+    console.log(
+      `Kiln Coffee House is already in this database. ${added ? `Added ${added} pictures to its menu.` : "Nothing changed."}`,
+    );
+  } else {
     await addCafe();
     console.log("Added Kiln Coffee House.");
   }

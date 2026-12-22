@@ -6,23 +6,41 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
-  type RefObject,
 } from "react";
-import type { Cafe } from "@/lib/menu";
-import { isMoving, type VisitView } from "@/lib/visit";
+import type { Cafe, Item, LineInput } from "@/lib/menu";
+import { isMoving, startDraft, type BillDraft, type VisitView } from "@/lib/visit";
 import { placeOrder } from "./actions";
 import { cartStore, priceCart } from "./cart";
+import { Stage } from "./stage";
+
+const SCREENS = {
+  menu: "menu",
+  order: "order",
+  orders: "making",
+  bill: "bill",
+} as const;
+type Screen = "welcome" | (typeof SCREENS)[keyof typeof SCREENS];
+export type Dish = Item & { section: string };
 
 type Table = {
   token: string;
   base: string;
   cafe: Cafe;
+  screen: Screen;
+  /** The order being looked at, on its own screen. */
+  orderId: string | undefined;
+  /** The whole menu in one list, the way it goes round the table. */
+  dishes: Dish[];
+  /** The dish in front of the guest, as a place in `dishes`. */
+  chosen: number;
+  choose: (id: string) => void;
   cart: ReturnType<typeof priceCart>;
-  addToCart: ReturnType<typeof cartStore>["add"];
+  addToCart: (line: LineInput) => void;
   changeLine: ReturnType<typeof cartStore>["change"];
   /** undefined while we don't know yet. */
   visit: VisitView | null | undefined;
@@ -32,9 +50,15 @@ type Table = {
   place: () => Promise<void>;
   placing: boolean;
   problem: string | null;
-  category: number;
-  setCategory: (index: number) => void;
-  menuScroll: RefObject<number>;
+  /** Plates of this dish from this one on have just been added. */
+  landing: { itemId: string; from: number } | null;
+  landed: () => void;
+  /** The order line being pointed at, whose plates lift off the table. */
+  lifted: number | null;
+  lift: (index: number | null) => void;
+  /** The bill as this guest has set it up. */
+  bill: BillDraft | null;
+  editBill: (changes: Partial<BillDraft>) => void;
 };
 const TableContext = createContext<Table | null>(null);
 
@@ -62,14 +86,29 @@ export function TableProvider({
 }) {
   const router = useRouter();
   const base = `/t/${encodeURIComponent(token)}`;
+  const [, , , part, orderId] = usePathname().split("/");
+  const screen: Screen = SCREENS[part as keyof typeof SCREENS] ?? "welcome";
   const [store] = useState(() => cartStore(token));
   const saved = useSyncExternalStore(store.subscribe, store.get, store.server);
   const cart = useMemo(() => priceCart(cafe, saved), [cafe, saved]);
-  const { visit, showVisit, online } = useVisit(base);
+  const { visit, showVisit, online } = useVisit(base, screen !== "menu");
   const [placing, setPlacing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [category, setCategory] = useState(0);
-  const menuScroll = useRef(0);
+  const dishes = useMemo(
+    () => cafe.categories.flatMap(({ name, items }) => items.map((item) => ({ ...item, section: name }))),
+    [cafe],
+  );
+  const [chosenId, choose] = useState<string | null>(null);
+  const [landing, setLanding] = useState<Table["landing"]>(null);
+  const [lifted, lift] = useState<number | null>(null);
+  const [draft, setDraft] = useState<BillDraft | null>(null);
+  // Untouched, the bill follows what the café knows. A new visit starts a new one.
+  const bill = visit ? (draft?.visit === visit.id ? draft : startDraft(visit)) : null;
+
+  // Every screen opens on the table, at the top.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen, orderId]);
 
   async function place() {
     if (placing || !cart.count || cart.blocked) return;
@@ -103,9 +142,21 @@ export function TableProvider({
         token,
         base,
         cafe,
+        screen,
+        orderId,
+        dishes,
+        chosen: Math.max(
+          0,
+          dishes.findIndex(({ id }) => id === chosenId),
+        ),
+        choose,
         cart,
         addToCart(line) {
           setProblem(null);
+          const from = cart.lines
+            .filter(({ itemId }) => itemId === line.itemId)
+            .reduce((sum, { quantity }) => sum + quantity, 0);
+          setLanding({ itemId: line.itemId, from });
           store.add(line);
         },
         changeLine(index, quantity) {
@@ -118,12 +169,18 @@ export function TableProvider({
         place,
         placing,
         problem,
-        category,
-        setCategory,
-        menuScroll,
+        landing,
+        landed: () => setLanding(null),
+        lifted,
+        lift,
+        bill,
+        editBill: (changes) => bill && setDraft({ ...bill, ...changes }),
       }}
     >
-      {children}
+      <div className="visit" data-screen={screen}>
+        <Stage />
+        {children}
+      </div>
     </TableContext>
   );
 }
@@ -133,11 +190,10 @@ export function TableProvider({
  * again: often while an order is being watched, rarely otherwise, and never
  * while the page is hidden.
  */
-function useVisit(base: string) {
+function useVisit(base: string, watching: boolean) {
   const [visit, setVisit] = useState<VisitView | null>();
   const [online, setOnline] = useState(true);
   const changes = useRef(0);
-  const watching = !usePathname().includes("/menu");
   const moving =
     !!visit &&
     !visit.settled &&

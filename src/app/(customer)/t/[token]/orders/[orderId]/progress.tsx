@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { HEADLINE, STAGE, type OrderView } from "@/lib/visit";
-import { Offline } from "../../parts";
+import { Loading, Offline } from "../../parts";
 import { useTable } from "../../provider";
-import { Cup } from "./cup";
 
 const STEPS = ["Order placed", "Seen by the kitchen", "Being made", "Ready"];
 const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six"];
@@ -24,7 +23,7 @@ function subline(order: OrderView, table: number) {
         : "The kitchen has seen it. You’re first in line.";
     }
     case "PREPARING":
-      return "The kitchen is on it.";
+      return "Each plate takes its glaze as the kitchen works.";
     case "READY":
       return `We’re bringing it to table ${table}.`;
     case "SERVED":
@@ -43,35 +42,39 @@ export function Progress() {
   const { base, cafe, visit, online } = useTable();
   const order = visit?.orders.find(({ id }) => id === orderId);
   if (visit === undefined && online)
-    return <div className="loading" role="status" aria-label="Finding your order" />;
+    return (
+      <main className="panel">
+        <Loading label="Finding your order" />
+      </main>
+    );
   if (!order)
     return (
-      <main className="notice">
-        <h1>{online ? "This order has been cleared" : "We can’t reach the café"}</h1>
-        <p>
-          {online
-            ? "It belonged to an earlier visit to this table."
-            : "Check your connection. Your order is safe, and this will update by itself."}
-        </p>
-        <Link className="action" href={`${base}/menu`}>
-          Open the menu
-        </Link>
+      <main className="panel">
+        <div className="notice">
+          <h1>{online ? "This order has been cleared" : "We can’t reach the café"}</h1>
+          <p className="lead">
+            {online
+              ? "It belonged to an earlier visit to this table."
+              : "Check your connection. Your order is safe, and this will update by itself."}
+          </p>
+          <Link className="do" href={`${base}/menu`}>
+            See the menu
+          </Link>
+        </div>
       </main>
     );
 
   const stage = STAGE[order.status];
-  const cancelled = order.status === "CANCELLED";
   const others = visit!.orders.filter((other) => other !== order);
   return (
-    <main className="progress">
-      <Cup stage={cancelled ? 0 : stage} />
-      <div className="progress-text">
+    <main className="panel">
+      <div className="progress">
         <div aria-live="polite">
           <h1>{HEADLINE[order.status]}</h1>
           <p className="lead">{subline(order, cafe.table)}</p>
         </div>
         <Offline />
-        {!cancelled && (
+        {order.status !== "CANCELLED" && (
           <ol className="steps">
             {STEPS.map((name, i) => (
               <li
@@ -85,7 +88,7 @@ export function Progress() {
             ))}
           </ol>
         )}
-        <p className="ordered">{summary(order)}</p>
+        <p className="small">{summary(order)}</p>
         {others.length > 0 && (
           <section className="others">
             <h2>Also at your table</h2>
@@ -101,14 +104,14 @@ export function Progress() {
             </ul>
           </section>
         )}
-        <div className="dock pair-dock">
-          <Link className="action action-line" href={`${base}/menu`} scroll={false}>
-            Order more
-          </Link>
-          <Link className="action" href={`${base}/bill`}>
-            See the bill
-          </Link>
-        </div>
+      </div>
+      <div className="foot pair">
+        <Link className="do do-line" href={`${base}/menu`}>
+          Order more
+        </Link>
+        <Link className="do" href={`${base}/bill`}>
+          See the bill
+        </Link>
       </div>
     </main>
   );
