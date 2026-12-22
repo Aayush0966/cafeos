@@ -1,6 +1,9 @@
 import * as T from "three";
-import { ease, lerp } from "./timing";
-export function buildCup(host: HTMLElement, refresh: () => void) {
+import { buildJug, buildStream, buildSurface } from "./liquid";
+import { ease } from "./timing";
+
+export type View = { origin: number[]; lift: number; jugSize: number };
+export function buildCup(host: HTMLElement) {
   const renderer = new T.WebGLRenderer({
     alpha: true,
     antialias: true,
@@ -133,6 +136,13 @@ export function buildCup(host: HTMLElement, refresh: () => void) {
   const environment = env.fromScene(studio, 0, 0.1, 30, { size: 128 });
   scene.environment = environment.texture;
   scene.environmentIntensity = 0.56;
+  // Polished steel mirrors its surroundings, so the jug gets a lit room: a warm
+  // backdrop with a floor glow and a slim strip light for the long highlights.
+  studio.background = new T.Color(0x40362e);
+  softbox(3.4, 0.6, 4, 1.1, 9, 0xfff0dc, 3);
+  softbox(-3, -1.5, 4, 3, 2.4, 0xb79a80, 0.7);
+  softbox(0, -5, 1, 7, 5, 0x6b5443, 0.8);
+  const room = env.fromScene(studio, 0.04, 0.1, 30, { size: 256 });
   env.dispose();
   studio.children.forEach((obj) => {
     if (obj instanceof T.Mesh) {
@@ -157,7 +167,7 @@ export function buildCup(host: HTMLElement, refresh: () => void) {
       opacity: 0,
     }),
   );
-  const liquor = material("#542008", 0.19);
+  const liquor = material("#3a1a0c", 0.19);
   const shot = mesh(new T.CylinderGeometry(0.92, 0.91, 0.275, 96), liquor);
   const milk = mesh(
     new T.CylinderGeometry(0.94, 0.92, 0.26, 96),
@@ -165,28 +175,13 @@ export function buildCup(host: HTMLElement, refresh: () => void) {
   );
   const crema = mesh(
     new T.CylinderGeometry(0.966, 0.95, 0.085, 112),
-    material("#d47e33"),
+    material("#8a5c3a"),
   );
-  const art = new T.TextureLoader().load("/landing/foam.jpg", () => refresh());
-  art.colorSpace = T.SRGBColorSpace;
-  const top = mesh(new T.CircleGeometry(0.964, 112), material("#ac561b", 0.27));
+  const surface = buildSurface();
+  const top = mesh(new T.CircleGeometry(0.964, 112), surface.material);
   top.rotation.x = -Math.PI / 2;
-  const heart = mesh(
-    new T.CircleGeometry(0.965, 112),
-    new T.MeshStandardMaterial({
-      map: art,
-      transparent: true,
-      roughness: 0.38,
-    }),
-  );
-  heart.rotation.x = -Math.PI / 2;
-  const glint = ring(0.926, 1, 0.008, material("#ffc575"));
-  const espresso = new T.Color("#110805"),
-    milkCoffee = top.material.color.clone();
   const darkEdge = new T.Color("#271006"),
     foamEdge = crema.material.color.clone();
-  const cremaRing = new T.Color("#754022"),
-    foamRing = glint.material.color.clone();
   const beans = new T.Group();
   root.add(beans);
   const seedShape = new T.SphereGeometry(1, 16, 12);
@@ -259,7 +254,7 @@ export function buildCup(host: HTMLElement, refresh: () => void) {
     }),
   );
   contact.rotation.x = -Math.PI / 2;
-  contact.position.y = 0.093;
+  contact.position.y = 0.1;
   const vapour = Array.from({ length: 9 }, () => {
     const steam = new T.Sprite(
       new T.SpriteMaterial({
@@ -273,19 +268,43 @@ export function buildCup(host: HTMLElement, refresh: () => void) {
     root.add(steam);
     return steam;
   });
-  const pour = mesh(
-    new T.CylinderGeometry(0.083, 0.033, 24, 16, 32),
-    material("#9c4112", 0.17),
-  );
-  const coffee = new T.Color("#260d04"),
-    dairy = new T.Color("#fff0ce"),
-    up = new T.Vector3(0, 1, 0);
+  const stream = buildStream();
+  const coffee = new T.MeshPhysicalMaterial({
+    color: "#6a3a1a",
+    roughness: 0.16,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 1.6,
+  });
+  const dairy = new T.MeshPhysicalMaterial({
+    color: "#fff1da",
+    roughness: 0.3,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.2,
+    emissive: "#5a4028",
+    emissiveIntensity: 0.32,
+  });
+  // The jug and both pours stay square to the camera while the cup turns.
+  const bar = new T.Group();
+  scene.add(bar);
+  const pour = mesh<T.Material>(stream.geometry, coffee, bar);
+  pour.frustumCulled = false;
+  const jug = buildJug(dairy, room.texture);
+  bar.add(jug.group);
+  const from = new T.Vector3(),
+    to = new T.Vector3();
   let w = 0,
-    h = 0;
+    h = 0,
+    born = -1;
+  function resize(width: number, height: number) {
+    w = width;
+    h = height;
+    renderer.setSize(w, h, false);
+  }
   function paint(
     p: number,
     pose: number[],
-    origin: number[],
+    { origin, lift, jugSize }: View,
     now: number,
     day: number,
   ) {
@@ -299,11 +318,6 @@ export function buildCup(host: HTMLElement, refresh: () => void) {
         0.275 * fitted(0.055, 0.115, 0.23, 0.295) -
         0.14 * fitted(0.23, 0.295, 0.385, 0.44) -
         0.37 * fitted(0.712, 0.769, 0.86, 0.94));
-    if (host.clientWidth !== w || host.clientHeight !== h) {
-      w = host.clientWidth;
-      h = host.clientHeight;
-      renderer.setSize(w, h, false);
-    }
     const a = (elevation * Math.PI) / 180,
       o = (orbit * Math.PI) / 180;
     camera.left = -x / z;
@@ -328,7 +342,8 @@ export function buildCup(host: HTMLElement, refresh: () => void) {
       grains = split(0.617),
       fillLevel = ease(p, 0.287, 0.365);
     root.rotation.y = (yaw * Math.PI) / 180;
-    root.position.y = -0.68 - 1.65 * exp;
+    bar.position.y = -0.68;
+    root.position.y = bar.position.y - 1.65 * exp;
     const lastSip = ease(p, 0.876, 0.95);
     residue.material.opacity = 0.64 * lastSip;
     ambient.intensity = 0.26 + day * 0.65;
@@ -339,56 +354,85 @@ export function buildCup(host: HTMLElement, refresh: () => void) {
     const amount = 1 - 0.56 * lastSip;
     const level = 1.245 - 0.042 * (1 - fillLevel) - 1.025 * lastSip;
     // Black espresso stays dark until milk enters the cup at the bar.
-    const surface =
+    const height =
       level +
       1.59 * exp +
       0.28 * oat +
       0.71 * foam +
       0.069 * (1 - ease(p, 0.04, 0.115));
-    top.material.color.copy(espresso).lerp(milkCoffee, fillLevel);
     crema.material.color.copy(darkEdge).lerp(foamEdge, fillLevel);
-    glint.material.color.copy(cremaRing).lerp(foamRing, fillLevel);
-    top.material.roughness = lerp(0.19, 0.27, fillLevel);
     shot.position.y = level + 1.59 * exp - 0.16 * amount;
     shot.scale.set(amount, amount * (0.05 + 0.95 * exp), amount);
     milk.position.y = level + 1.59 * exp + 0.28 * oat - 0.092 * amount;
     milk.scale.set(amount, amount * (0.08 + 0.92 * oat) * fillLevel, amount);
     milk.visible = fillLevel > 0;
-    crema.position.y = surface - 0.044 * amount;
-    top.position.y = surface;
-    heart.position.y = surface + 0.002 * amount;
-    glint.position.y = surface + 0.003 * amount;
-    for (const part of [crema, top, heart, glint]) part.scale.setScalar(amount);
-    heart.material.opacity =
-      ease(p, 0.323, 0.378) * (1 - ease(p, 0.876, 0.912));
+    crema.position.y = height - 0.046 * amount;
+    top.position.y = height;
+    crema.scale.setScalar(amount);
+    top.scale.setScalar(amount);
     beans.visible = grains > 0;
     beans.scale.setScalar(grains);
-    beans.position.y = surface + 0.91 * grains;
+    beans.position.y = height + 0.91 * grains;
     beans.rotation.y = grains * 1.52 + exp * 0.75;
-    const stream =
-      1 - ease(p, 0.014, 0.046) + ease(p, 0.28, 0.294) - ease(p, 0.355, 0.371);
-    pour.visible = stream > 0.001;
-    if (pour.visible) {
-      const to = new T.Vector3(p < 0.1 ? 0.45 : 0, surface + 0.001, 0);
-      const from =
-        p < 0.1
-          ? new T.Vector3((origin[0] - x) / z, (y - origin[1]) / z + 0.68, 0)
-          : new T.Vector3(0.57, 3.35, -0.31);
-      from.lerp(to, 1 - stream);
-      const direction = from.clone().sub(to);
-      pour.position.copy(from).lerp(to, 0.5);
-      pour.scale.set(
-        0.96 + 0.06 * Math.sin(now * 0.013),
-        direction.length() / 24,
-        0.95,
+    const seconds = now / 1000;
+    const hero = p < 0.1;
+    // The head of the stream falls first; at the end its tail follows it down.
+    const head = hero ? 1 : ease(p, 0.286, 0.299),
+      tail = hero ? ease(p, 0.014, 0.046) : ease(p, 0.351, 0.366);
+    pour.visible = head > 0.001 && tail < 0.999;
+    if (hero) {
+      from.set((origin[0] - x) / z, (y - origin[1]) / z + 0.68, 0);
+      to.set(Math.min(0.72, from.x), height, 0);
+    } else {
+      // The barista circles once, then settles on the centre for the heart.
+      const circle = ease(p, 0.292, 0.336) * Math.PI * 2,
+        wide = 0.24 * (1 - ease(p, 0.318, 0.34));
+      to.set(wide * Math.cos(circle), height, 0.1 + wide * Math.sin(circle));
+      from.set(
+        0.46 + to.x * 0.45,
+        1.335 + lift * (1 - 0.16 * ease(p, 0.318, 0.345)),
+        -0.12 + to.z * 0.3,
       );
-      pour.quaternion.setFromUnitVectors(up, direction.normalize());
-      pour.material.color.copy(p < 0.1 ? coffee : dairy);
     }
+    if (pour.visible) {
+      pour.material = hero ? coffee : dairy;
+      stream.update(from, to, tail, head, hero ? 0.072 : 0.088, seconds);
+    }
+    const jugIn = ease(p, 0.246, 0.287),
+      jugOut = ease(p, 0.364, 0.402);
+    jug.group.visible = jugIn > 0 && jugOut < 1;
+    if (jug.group.visible) {
+      // Slides in from beyond the edge of the screen, whatever its width.
+      const away = 1 - jugIn + jugOut;
+      const edge = (w - x) / z + 0.6;
+      from.x += away * edge;
+      from.y += away * 0.55 + 0.004 * Math.sin(seconds * 1.7);
+      const lean =
+        0.5 + 0.58 * ease(p, 0.268, 0.291) - 0.62 * ease(p, 0.35, 0.372);
+      jug.pose(
+        from,
+        lean + 0.12 * ease(p, 0.3, 0.35) + 0.008 * Math.sin(seconds * 1.3),
+        0.42,
+        -0.02 - 0.16 * (1 - ease(p, 0.279, 0.289) + ease(p, 0.351, 0.36)),
+        jugSize,
+      );
+    }
+    const u = surface.uniforms;
+    const landed = ease(head, 0.9, 1) * (1 - ease(tail, 0.8, 1));
+    u.uTime.value = seconds % 3600;
+    u.uLand.value.set(to.x, to.z);
+    u.uRipple.value = landed * (hero ? 0.8 : 1);
+    u.uWhite.value = hero ? 0 : landed;
+    u.uBloom.value = fillLevel;
+    u.uHeart.value = ease(p, 0.326, 0.372);
+    u.uKeep.value = 1 - ease(p, 0.876, 0.912);
+    u.uYaw.value = root.rotation.y;
+    if (born < 0) born = now;
+    const warm = Math.min(1, (now - born) / 1800);
     vapour.forEach((s, i) => {
       const age = (now / 3650 + i / 9) % 1;
       s.material.opacity =
-        0.055 * Math.sin(age * Math.PI) * (1 - ease(p, 0.025, 0.084));
+        0.055 * warm * Math.sin(age * Math.PI) * (1 - ease(p, 0.025, 0.084));
       s.scale.set(0.25 + age * 0.55, 0.63 + age * 0.55, 1);
       s.position.set(
         -0.24 + Math.sin(7 * age + i * 0.7) * age * 0.26,
@@ -402,7 +446,7 @@ export function buildCup(host: HTMLElement, refresh: () => void) {
   function dispose() {
     const materials = new Set<T.Material>();
     const geometries = new Set<T.BufferGeometry>();
-    root.traverse((node) => {
+    scene.traverse((node) => {
       if (node instanceof T.Mesh || node instanceof T.Sprite) {
         materials.add(node.material);
         geometries.add(node.geometry);
@@ -410,13 +454,17 @@ export function buildCup(host: HTMLElement, refresh: () => void) {
     });
     geometries.forEach((geometry) => geometry.dispose());
     materials.forEach((material) => material.dispose());
-    art.dispose();
+    coffee.dispose();
+    dairy.dispose();
     blur.dispose();
     environment.dispose();
+    room.dispose();
     key.shadow.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   }
   host.append(renderer.domElement);
-  return { paint, dispose, canvas: renderer.domElement };
+  // Compile everything now rather than when the scroll first reveals it.
+  renderer.compile(scene, camera);
+  return { paint, resize, dispose, canvas: renderer.domElement };
 }
