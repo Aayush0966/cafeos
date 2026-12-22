@@ -12,72 +12,27 @@ export default function HeroArt() {
         preload
         alt=""
       />
-      <svg
-        className="stillCup"
-        aria-hidden="true"
-        viewBox="0 0 1672 941"
-        preserveAspectRatio="none"
-      >
-        <defs>
-          <linearGradient id="ivory">
-            <stop stopColor="#ffedd5" />
-            <stop offset=".14" stopColor="#ffeccf" />
-            <stop offset=".36" stopColor="#e8cba5" />
-            <stop offset=".69" stopColor="#ad8862" />
-            <stop offset=".89" stopColor="#d6b78e" />
-            <stop offset="1" stopColor="#ffeacc" />
-          </linearGradient>
-          <linearGradient id="rim" x2="0" y2="1">
-            <stop stopColor="#fff4db" />
-            <stop offset=".14" stopColor="#fbe5ca" stopOpacity=".3" />
-            <stop offset=".85" stopColor="#714e31" stopOpacity=".22" />
-            <stop offset="1" stopColor="#38210b" stopOpacity=".6" />
-          </linearGradient>
-          <radialGradient id="base">
-            <stop stopColor="#130c05" />
-            <stop offset="1" stopColor="#100905" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="pour">
-            <stop stopColor="#110704" />
-            <stop offset=".36" stopColor="#773716" />
-            <stop offset=".68" stopColor="#290e05" />
-            <stop offset="1" stopColor="#160804" />
-          </linearGradient>
-        </defs>
-        <ellipse cx="918" cy="746" rx="293" ry="44" fill="url(#base)" />
-        <ellipse
-          cx="915"
-          cy="729"
-          rx="229"
-          ry="32"
-          fill="url(#ivory)"
-          stroke="#ffe6c5"
-          strokeWidth="3"
+      {/* Stills of the 3D cup and pour (cup.ts), shown until it is running. */}
+      <div className="still">
+        <Image
+          unoptimized
+          className="still-cup"
+          src="/landing/cup.webp"
+          width={1450}
+          height={525}
+          preload
+          alt=""
         />
-        <ellipse cx="915" cy="739" rx="168" ry="22" fill="url(#base)" />
-        <path
-          d="M1031 612C1127 584 1122 684 1012 695"
-          stroke="url(#ivory)"
-          strokeWidth="23"
+        <Image
+          unoptimized
+          className="still-pour"
+          src="/landing/pour.webp"
+          width={80}
+          height={560}
+          preload
+          alt=""
         />
-        <path
-          d="M786 588C784 659 815 690 841 725L847 745Q916 756 984 745L990 725C1016 690 1047 659 1044 588Z"
-          id="bodycup"
-          fill="url(#ivory)"
-        />
-        <use
-          href="#bodycup"
-          fill="url(#rim)"
-          style={{ mixBlendMode: "multiply" }}
-        />
-        <ellipse cx="915" cy="588" rx="129" ry="14" fill="#fbe7c9" />
-        <ellipse cx="915" cy="589" rx="121" ry="11" fill="#673117" />
-        <ellipse cx="915" cy="592" rx="115" ry="8" fill="#120805" />
-        <path
-          d="M995 363 Q999 417 969 591L979 591Q1005 408 1033 363Z"
-          fill="url(#pour)"
-        />
-      </svg>
+      </div>
 
       <div className="rail">
         <div className="rail-head">
