@@ -108,6 +108,7 @@ export function priceCart(cafe: Cafe, cart: Cart) {
       itemId: line.itemId,
       quantity: line.quantity,
       name: item?.name ?? "No longer on the menu",
+      image: item?.image ?? null,
       detail: [describe(priced?.options.map(({ name }) => name) ?? []), line.note]
         .filter(Boolean)
         .join(". "),

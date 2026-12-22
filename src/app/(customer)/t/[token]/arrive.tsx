@@ -1,38 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { Photo } from "./parts";
+import type { CSSProperties } from "react";
+import { ORDER_LINK } from "@/lib/visit";
 import { useTable } from "./provider";
-
-const NUMBERS =
-  "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
 
 export function Arrive() {
   const { cafe, base, visit } = useTable();
+  const latest = visit && !visit.settled ? visit.orders[0] : undefined;
+  // "Table 4" and "Table 1204" both have to fit between the plates.
+  const digits = String(cafe.table).length;
+  const fit = digits > 2 ? 8 / (6 + digits) : 1;
   return (
-    <main className="arrive">
-      {cafe.heroImage && (
-        <div className="arrive-photo">
-          <Photo src={cafe.heroImage} alt="" sizes="(min-width: 1000px) 62vw, 160vw" eager />
-        </div>
-      )}
-      <p className="cafe-name">{cafe.name}</p>
-      <div className="arrive-text">
-        <h1>
-          Table <br />
-          {NUMBERS[cafe.table] ?? cafe.table}
-        </h1>
-        <p className="lead">Order from your phone and stay in your seat. We’ll bring it over.</p>
-        <Link className="action" href={`${base}/menu`}>
-          Open the menu
+    <main className="middle">
+      <p className="cafe">{cafe.name}</p>
+      <h1 style={{ "--fit": fit } as CSSProperties}>Table&nbsp;{cafe.table}</h1>
+      <p className="lead">Order from here and stay in your seat. We’ll bring it over.</p>
+      <Link className="enter" href={`${base}/menu`}>
+        See the menu
+      </Link>
+      {latest && (
+        <Link className="quiet" href={`${base}/orders/${latest.id}`}>
+          {ORDER_LINK[latest.status]}
         </Link>
-        {visit?.orders[0] && !visit.settled && (
-          <Link className="quiet" href={`${base}/orders/${visit.orders[0].id}`}>
-            See your order
-          </Link>
-        )}
-        <p className="small">Sitting somewhere else? Scan the code on your own table.</p>
-      </div>
+      )}
     </main>
   );
 }
