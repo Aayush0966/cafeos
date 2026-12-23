@@ -13,6 +13,7 @@ import {
   type VisitView,
 } from "@/lib/visit";
 import { askForBill } from "../actions";
+import { Here } from "../here";
 import { BackTo, Loading, Offline, Stepper } from "../parts";
 import { useTable } from "../provider";
 import { togglePick } from "../stage";
@@ -29,11 +30,18 @@ const METHODS: [Method, string, string][] = [
 ];
 
 export function BillScreen() {
-  const { base, visit, bill, online } = useTable();
+  const { base, visit, bill, online, seat, open } = useTable();
   if (visit === undefined && online)
     return (
       <main className="panel">
         <Loading label="Opening your bill" />
+      </main>
+    );
+  if (seat === "new" && open)
+    return (
+      <main className="panel">
+        <BackTo href={`${base}/menu`}>Back to the menu</BackTo>
+        <Here why="Only guests in the café can see a table’s orders." />
       </main>
     );
   if (!visit?.total || !bill)
@@ -56,7 +64,7 @@ export function BillScreen() {
 }
 
 function Settled({ visit }: { visit: VisitView }) {
-  const { base, cafe } = useTable();
+  const { cafe } = useTable();
   return (
     <main className="panel">
       <h1 className="title">All settled</h1>
@@ -67,9 +75,9 @@ function Settled({ visit }: { visit: VisitView }) {
           <span>Paid</span>
           <strong>{money(visit.total)}</strong>
         </p>
-        <Link className="do" href={`${base}/menu`}>
-          Order something else
-        </Link>
+        <p className="small">
+          Would you like something else? Scan the code on your table again.
+        </p>
       </div>
     </main>
   );
@@ -90,7 +98,7 @@ const Lines = ({ lines }: { lines: OrderLine[] }) => (
 );
 
 function Pay({ visit, draft }: { visit: VisitView; draft: BillDraft }) {
-  const { base, token, showVisit, editBill } = useTable();
+  const { base, showView, editBill, gone } = useTable();
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { split, people, method, picked } = draft;
@@ -112,8 +120,9 @@ function Pay({ visit, draft }: { visit: VisitView; draft: BillDraft }) {
     setAsking(true);
     setProblem(null);
     try {
-      const { result, visit: next } = await askForBill(token, bill);
-      showVisit(next);
+      const { result, view } = await askForBill(bill);
+      if (!view) return gone();
+      showView(view);
       if (result !== "ok")
         setProblem("Your table’s bill has just changed. Check it and ask again.");
     } catch {

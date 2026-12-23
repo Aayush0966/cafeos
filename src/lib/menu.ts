@@ -29,8 +29,9 @@ export type Item = {
 export type Category = { id: string; name: string; items: Item[] };
 export type Cafe = {
   name: string;
+  /** Its public name, as in /menu/kiln-coffee-house. */
+  slug: string;
   priceNote: string | null;
-  table: number;
   categories: Category[];
 };
 /** One line of an order, as the browser sends it. Never carries a price. */

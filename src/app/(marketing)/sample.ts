@@ -1,7 +1,7 @@
 // The sample café the landing page tells its story with. Prices match its menu.
 
-/** The sample table's own page. The QR code on the 3D card holds its full address. */
-export const TABLE_PATH = "/t/kiln-table-4";
+/** The sample café's menu, to read but not to order from. The QR code on the 3D card opens it. */
+export const MENU_PATH = "/menu";
 
 export const money = (n: number) =>
   "Rs\u00a0" + Math.round(n).toLocaleString("en-IN");

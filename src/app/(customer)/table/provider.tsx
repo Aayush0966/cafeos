@@ -13,7 +13,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { Cafe, Item, LineInput } from "@/lib/menu";
-import { isMoving, startDraft, type BillDraft, type VisitView } from "@/lib/visit";
+import { isMoving, startDraft, type BillDraft, type TableView, type VisitView } from "@/lib/visit";
 import { placeOrder } from "./actions";
 import { cartStore, priceCart } from "./cart";
 import { Stage } from "./stage";
@@ -28,9 +28,16 @@ type Screen = "welcome" | (typeof SCREENS)[keyof typeof SCREENS];
 export type Dish = Item & { section: string };
 
 type Table = {
-  token: string;
   base: string;
   cafe: Cafe;
+  /** The table this phone sits at, or null for someone only reading the menu. */
+  table: { id: string; number: number; findable: boolean } | null;
+  /** "reading" without a table; otherwise as in TableView. */
+  seat: TableView["seat"] | "reading";
+  /** Someone has ordered at this table and not paid yet. */
+  open: boolean;
+  /** The seat has run out: go back to asking for a scan. */
+  gone: () => void;
   screen: Screen;
   /** The order being looked at, on its own screen. */
   orderId: string | undefined;
@@ -44,10 +51,13 @@ type Table = {
   changeLine: ReturnType<typeof cartStore>["change"];
   /** undefined while we don't know yet. */
   visit: VisitView | null | undefined;
-  showVisit: (visit: VisitView | null) => void;
+  showView: (view: TableView) => void;
   /** False while the café can't be reached. */
   online: boolean;
   place: () => Promise<void>;
+  /** The order is waiting for the guest to show they are in the café. */
+  proving: boolean;
+  setProving: (proving: boolean) => void;
   placing: boolean;
   problem: string | null;
   /** Plates of this dish from this one on have just been added. */
@@ -71,27 +81,31 @@ export function useTable() {
 const PROBLEMS = {
   changed: "The menu has just changed. Check your order and place it again.",
   busy: "The kitchen still has your last orders to look at. Try again in a few minutes.",
-  table: "This table’s code has changed. Scan the one on your table again.",
+  over: "Your last bill is settled. Scan the code on your table to start a new one.",
   invalid: "We couldn’t read that order. Take off the last thing you added and try again.",
 };
 
 export function TableProvider({
-  token,
+  base,
   cafe,
+  table,
   children,
-}: {
-  token: string;
-  cafe: Cafe;
+}: Pick<Table, "base" | "cafe" | "table"> & {
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const base = `/t/${encodeURIComponent(token)}`;
-  const [, , , part, orderId] = usePathname().split("/");
-  const screen: Screen = SCREENS[part as keyof typeof SCREENS] ?? "welcome";
-  const [store] = useState(() => cartStore(token));
+  const [, , part, orderId] = usePathname().split("/");
+  const screen: Screen = table
+    ? (SCREENS[part as keyof typeof SCREENS] ?? "welcome")
+    : "menu";
+  const [store] = useState(() => cartStore(table?.id ?? "none"));
   const saved = useSyncExternalStore(store.subscribe, store.get, store.server);
   const cart = useMemo(() => priceCart(cafe, saved), [cafe, saved]);
-  const { visit, showVisit, online } = useVisit(base, screen !== "menu");
+  const gone = useCallback(() => router.refresh(), [router]);
+  const { view, showView, online } = useView(!!table, screen !== "menu", gone);
+  const visit = view && view.visit;
+  const seat = table ? (view?.seat ?? "new") : "reading";
+  const [proving, setProving] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const dishes = useMemo(
@@ -115,18 +129,20 @@ export function TableProvider({
     setPlacing(true);
     setProblem(null);
     try {
-      const result = await placeOrder(token, {
+      const result = await placeOrder({
         key: saved.key,
         expected: cart.total,
         lines: saved.lines,
       });
-      if ("problem" in result) {
+      if (!("problem" in result)) {
+        store.clear();
+        showView(result.view);
+        router.push(`${base}/orders/${result.orderId}`);
+      } else if (result.problem === "here") setProving(true);
+      else if (result.problem === "gone") gone();
+      else {
         setProblem(PROBLEMS[result.problem]);
         if (result.problem === "changed") router.refresh();
-      } else {
-        store.clear();
-        showVisit(result.visit);
-        router.push(`${base}/orders/${result.orderId}`);
       }
     } catch {
       setProblem(
@@ -139,9 +155,12 @@ export function TableProvider({
   return (
     <TableContext
       value={{
-        token,
         base,
         cafe,
+        table,
+        seat,
+        open: !!view?.open,
+        gone,
         screen,
         orderId,
         dishes,
@@ -164,9 +183,11 @@ export function TableProvider({
           store.change(index, quantity);
         },
         visit,
-        showVisit,
+        showView,
         online,
         place,
+        proving,
+        setProving,
         placing,
         problem,
         landing,
@@ -190,8 +211,9 @@ export function TableProvider({
  * again: often while an order is being watched, rarely otherwise, and never
  * while the page is hidden.
  */
-function useVisit(base: string, watching: boolean) {
-  const [visit, setVisit] = useState<VisitView | null>();
+function useView(seated: boolean, watching: boolean, gone: () => void) {
+  const [view, setView] = useState<TableView>();
+  const visit = view?.visit;
   const [online, setOnline] = useState(true);
   const changes = useRef(0);
   const moving =
@@ -200,12 +222,13 @@ function useVisit(base: string, watching: boolean) {
     (visit.bill !== null || visit.orders.some((order) => isMoving(order.status)));
   const wait = moving ? (watching ? 4000 : 20000) : watching && visit ? 15000 : 60000;
 
-  const showVisit = useCallback((next: VisitView | null) => {
+  const showView = useCallback((next: TableView) => {
     changes.current++;
-    setVisit(next);
+    setView(next);
   }, []);
 
   useEffect(() => {
+    if (!seated) return;
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
     let failures = 0;
@@ -214,16 +237,17 @@ function useVisit(base: string, watching: boolean) {
       if (document.hidden) return;
       const asked = ++changes.current;
       try {
-        const response = await fetch(`${base}/live`, {
+        const response = await fetch("/table/live", {
           signal: AbortSignal.timeout(10000),
         });
         if (!response.ok) throw new Error(String(response.status));
-        const next = (await response.json()) as { visit: VisitView | null };
+        const next = (await response.json()) as { view: TableView | null };
         if (stopped) return;
+        if (!next.view) return gone();
         failures = 0;
         setOnline(true);
         // Skip an answer that something newer has overtaken.
-        if (asked === changes.current) setVisit(next.visit);
+        if (asked === changes.current) setView(next.view);
       } catch {
         if (stopped) return;
         failures++;
@@ -241,7 +265,7 @@ function useVisit(base: string, watching: boolean) {
       document.removeEventListener("visibilitychange", ask);
       window.removeEventListener("online", ask);
     };
-  }, [base, wait]);
+  }, [seated, wait, gone]);
 
-  return { visit, showVisit, online };
+  return { view, showView, online };
 }

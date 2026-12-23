@@ -14,6 +14,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
+    "cafe": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prisma/cafe.mts",
     "demo:kitchen": "node prisma/demo-kitchen.mts",
     "test": "node --test",
     "postinstall": "prisma generate"

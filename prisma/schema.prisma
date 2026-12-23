@@ -37,17 +37,24 @@ enum PayMethod {
 }
 
 model Restaurant {
-  id           String  @id @default(cuid())
+  id           String   @id @default(cuid())
   name         String
-  slug         String  @unique
+  slug         String   @unique
   /// IANA name; order times are shown in the café's own time.
-  timezone     String  @default("Asia/Kathmandu")
+  timezone     String   @default("Asia/Kathmandu")
   /// A photo of the café itself. No guest screen shows it at the moment.
   heroImageUrl String?
   /// Shown under totals, e.g. "Tax and service are already included."
   priceNote    String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  /// Where the café is. Phones this close may order; without it, only the
+  /// counter code lets them.
+  latitude     Float?
+  longitude    Float?
+  radiusMetres Int      @default(150)
+  /// Secret the counter code is made from. Never leaves the server.
+  counterKey   String   @default(uuid())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   memberships Membership[]
   tables      CafeTable[]
@@ -56,6 +63,7 @@ model Restaurant {
   modifiers   ModifierGroup[]
   visits      Visit[]
   orders      Order[]
+  seats       Seat[]
 }
 
 model User {
@@ -80,17 +88,42 @@ model Membership {
 }
 
 model CafeTable {
-  id           String     @id @default(cuid())
-  restaurantId String
-  number       Int
-  label        String?
-  qrToken      String     @unique @default(cuid())
-  isActive     Boolean    @default(true)
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  orders       Order[]
-  visits       Visit[]
+  id            String     @id @default(cuid())
+  restaurantId  String
+  number        Int
+  label         String?
+  /// The secret end of the link in the table's QR code. Must not be guessable.
+  qrToken       String     @unique @default(uuid())
+  isActive      Boolean    @default(true)
+  /// Wrong counter codes entered at this table since codeTriesFrom.
+  codeTries     Int        @default(0)
+  codeTriesFrom DateTime?
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orders        Order[]
+  visits        Visit[]
+  seats         Seat[]
 
   @@unique([restaurantId, number])
+}
+
+/// One phone that has scanned a table's code. The phone keeps a random key in a
+/// cookie, and only a hash of it is stored.
+model Seat {
+  id           String     @id @default(cuid())
+  keyHash      String     @unique
+  restaurantId String
+  tableId      String
+  createdAt    DateTime   @default(now())
+  expiresAt    DateTime
+  /// When this phone first proved it was in the café. Until then it sees only the menu.
+  joinedAt     DateTime?
+  /// It may order until then, and has to prove it again after.
+  hereUntil    DateTime?
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table        CafeTable  @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@index([tableId, createdAt])
+  @@index([restaurantId])
 }
 
 model MenuCategory {
@@ -105,17 +138,17 @@ model MenuCategory {
 }
 
 model MenuItem {
-  id           String              @id @default(cuid())
+  id           String             @id @default(cuid())
   restaurantId String
   categoryId   String?
   name         String
   description  String?
   imageUrl     String?
   pricePaisa   Int
-  isAvailable  Boolean             @default(true)
-  sortOrder    Int                 @default(0)
-  restaurant   Restaurant          @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  category     MenuCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  isAvailable  Boolean            @default(true)
+  sortOrder    Int                @default(0)
+  restaurant   Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  category     MenuCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   modifiers    MenuItemModifier[]
   orderItems   OrderItem[]
 
@@ -187,7 +220,7 @@ model Order {
   restaurantId String
   tableId      String?
   visitId      String?
-  /// Random id kept in the guest's browser cookie. Not an account.
+  /// Id of the Seat that placed it. Seats are deleted after a while, orders stay.
   guestKey     String?
   /// Made by the browser for each order; a retry with the same key returns the same order.
   clientKey    String?     @unique
@@ -211,17 +244,17 @@ model Order {
 }
 
 model OrderItem {
-  id           String              @id @default(cuid())
+  id           String            @id @default(cuid())
   orderId      String
   menuItemId   String?
-  position     Int                 @default(0)
+  position     Int               @default(0)
   nameSnapshot String
   /// Price of one, chosen options included.
   pricePaisa   Int
-  quantity     Int                 @default(1)
+  quantity     Int               @default(1)
   note         String?
-  order        Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  menuItem     MenuItem?           @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  order        Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem     MenuItem?         @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
   options      OrderItemOption[]
   billRequests BillRequestItem[]
 

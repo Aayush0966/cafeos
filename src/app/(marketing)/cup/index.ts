@@ -91,7 +91,7 @@ export async function buildCup(host: HTMLElement, link: string) {
   const font = getComputedStyle(host).fontFamily;
   await Promise.all([
     document.fonts.load(`300 100px ${font}`, "Table 4"),
-    document.fonts.load(`500 40px ${font}`, "Scan to order"),
+    document.fonts.load(`500 40px ${font}`, "Scan for the menu"),
   ]).catch(() => {});
 
   const renderer = new T.WebGLRenderer({

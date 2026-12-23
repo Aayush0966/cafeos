@@ -1,0 +1,45 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { getMenuFor } from "@/lib/guest";
+import { Notice } from "../shell";
+import { Loading } from "./parts";
+import { TableProvider } from "./provider";
+import { mySeat } from "./seat-cookie";
+
+export const metadata: Metadata = {
+  title: { default: "Order from your table", template: "%s, order from your table" },
+  robots: { index: false },
+};
+
+export default function Layout({ children }: LayoutProps<"/table">) {
+  return (
+    <Suspense fallback={<Loading label="Opening the menu" />}>
+      <AtTable>{children}</AtTable>
+    </Suspense>
+  );
+}
+
+async function AtTable({ children }: { children: React.ReactNode }) {
+  const seat = await mySeat();
+  if (!seat)
+    return (
+      <Notice title="Scan the code on your table">
+        <p className="lead">
+          That opens the menu for your table, so your order comes to the right place.
+        </p>
+      </Notice>
+    );
+  return (
+    <TableProvider
+      base="/table"
+      cafe={await getMenuFor(seat)}
+      table={{
+        id: seat.tableId,
+        number: seat.table.number,
+        findable: seat.restaurant.latitude !== null && seat.restaurant.longitude !== null,
+      }}
+    >
+      {children}
+    </TableProvider>
+  );
+}
