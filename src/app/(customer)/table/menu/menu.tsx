@@ -9,56 +9,46 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import {
-  defaultOptions,
-  MAX_NOTE,
-  money,
-  priceItem,
-  type Option,
-  type OptionGroup,
-} from "@/lib/menu";
+import { money } from "@/lib/menu";
+import { isMoving } from "@/lib/progress";
 import { ORDER_LINK } from "@/lib/visit";
-import { Face, Icon } from "../parts";
+import { Face, Icon, Marks, Offline } from "../parts";
 import { useTable, type Dish } from "../provider";
 import { cornerTop, isCalm, isCompact } from "../table";
+import { Sheet } from "./sheet";
+
+const NO_FILTER = { veg: false, spicy: false };
 
 export function Menu() {
-  const { cafe, base, dishes, chosen, choose, cart, seat } = useTable();
-  const [searching, setSearching] = useState(false);
+  const { cafe, dishes, chosen, choose, seat, sheet, openDish } = useTable();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState(NO_FILTER);
   const list = useRef<HTMLDivElement>(null);
-  const open = dishes[chosen];
+  const [section, jump] = useSection(list);
   const words = useDeferredValue(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const found = words.length ? dishes.filter((dish) => matches(dish, words)) : dishes;
+  const found = dishes.filter(
+    (dish) =>
+      (!filter.veg || dish.isVeg) && (!filter.spicy || dish.isSpicy) && matches(dish, words),
+  );
+  const isNarrowed = !!query || filter.veg || filter.spicy;
+  const sections = cafe.categories
+    .map(({ id, name, items }) => ({
+      id,
+      name,
+      items: found.filter((dish) => items.some((item) => item.id === dish.id)),
+    }))
+    .filter(({ items }) => items.length);
 
-  function pick(dish: Dish) {
-    choose(dish.id);
-    setSearching(false);
-    setQuery("");
-  }
-
-  // Beside the table, the list follows the dish in front of you. On a phone the
-  // open dish is right under the table, so the page goes back up to it.
-  const follow = useEffectEvent((first: boolean) => {
-    const row = list.current?.querySelector<HTMLElement>("[data-open=true]");
-    if (!row || !list.current) return;
-    const behavior = first || isCalm() ? "auto" : "smooth";
-    if (!isCompact()) list.current.scrollTo({ top: row.offsetTop, behavior });
-    else if (!first) window.scrollTo({ top: 0, behavior });
-  });
-  const started = useRef(false);
-  useEffect(() => {
-    follow(!started.current);
-    started.current = true;
-  }, [open?.id]);
-
+  // Beside the table, the arrow keys go round it.
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     const typing = event.target instanceof HTMLInputElement;
-    if (!step || !dishes.length || typing || isCompact()) return;
+    if (!step || !dishes.length || typing || sheet || isCompact()) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
-    pick(dishes[(chosen + step + dishes.length) % dishes.length]);
+    const next = dishes[(chosen + step + dishes.length) % dishes.length];
+    choose(next.id);
+    list.current?.querySelector<HTMLElement>(`[data-dish="${next.id}"]`)?.focus();
   });
   useEffect(() => {
     const listen = (event: KeyboardEvent) => onKey(event);
@@ -72,67 +62,103 @@ export function Menu() {
       <main className="panel menu">
         <h1 className="hidden">Menu</h1>
         <div className="menu-top">
+          <search className="search">
+            <div className="find">
+              <Icon name="search" />
+              <input
+                className="field"
+                type="search"
+                aria-label="Search the menu"
+                placeholder="Search"
+                enterKeyHint="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              {query && (
+                <button type="button" aria-label="Clear search" onClick={() => setQuery("")}>
+                  <Icon name="close" />
+                </button>
+              )}
+            </div>
+            <button
+              className="pill"
+              aria-pressed={filter.veg}
+              onClick={() => setFilter({ ...filter, veg: !filter.veg })}
+            >
+              <Icon name="leaf" />
+              Veg
+            </button>
+            <button
+              className="pill"
+              aria-pressed={filter.spicy}
+              onClick={() => setFilter({ ...filter, spicy: !filter.spicy })}
+            >
+              <Icon name="chilli" />
+              Spicy
+            </button>
+          </search>
           <nav className="tabs" aria-label="Menu sections">
-            {cafe.categories.map(({ id, name, items }) => (
+            {sections.map(({ id, name, items }, i) => (
               <button
                 key={id}
-                aria-current={open?.section === name}
-                onClick={(event) => {
-                  pick({ ...items[0], section: name });
-                  event.currentTarget.scrollIntoView({ inline: "center", block: "nearest" });
+                aria-current={
+                  section === id || (!i && !sections.some((other) => other.id === section))
+                }
+                onClick={() => {
+                  choose(items[0].id);
+                  jump(id);
                 }}
               >
                 {name}
               </button>
             ))}
           </nav>
-          <button
-            className="find"
-            aria-label={searching ? "Close search" : "Search the menu"}
-            aria-expanded={searching}
-            onClick={() => {
-              setSearching(!searching);
-              setQuery("");
-            }}
-          >
-            <Icon name={searching ? "close" : "search"} />
-          </button>
+          <Offline />
         </div>
-        {searching && (
-          <input
-            className="field"
-            type="search"
-            aria-label="Search the menu"
-            placeholder="Try oat, chiya or eggs"
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        )}
         <div className="list" ref={list}>
-          {cafe.categories.map(({ id, name, items }) => {
-            const shown = items.filter((item) => found.some((dish) => dish.id === item.id));
-            if (!shown.length) return null;
-            return (
-              <section key={id} aria-labelledby={`section-${id}`}>
-                <h2 id={`section-${id}`}>{name}</h2>
-                <ul>
-                  {shown.map((item) => (
-                    <Row
-                      key={item.id}
-                      dish={{ ...item, section: name }}
-                      open={!words.length && item.id === open?.id}
-                      onPick={pick}
-                    />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-          <p className="nothing" role="status">
-            {!dishes.length
-              ? "There’s nothing on the menu yet. Ask at the counter."
-              : !found.length && "Nothing on the menu matches that. Try one word, like “milk”."}
+          {sections.map(({ id, name, items }) => (
+            <section key={id} data-section={id} aria-labelledby={`section-${id}`}>
+              <h2 id={`section-${id}`}>{name}</h2>
+              <ul>
+                {items.map((dish) => (
+                  <Row
+                    key={dish.id}
+                    dish={dish}
+                    isFront={dish.id === dishes[chosen]?.id}
+                    onPick={() => openDish(dish.id)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+          <div className="nothing" role="status">
+            {!dishes.length ? (
+              <p>There’s nothing on the menu yet. Ask at the counter.</p>
+            ) : (
+              !found.length && (
+                <>
+                  <p>{nothing(query, filter)}</p>
+                  <button
+                    className="pill"
+                    onClick={() => {
+                      setQuery("");
+                      setFilter(NO_FILTER);
+                    }}
+                  >
+                    Show the whole menu
+                  </button>
+                </>
+              )
+            )}
+          </div>
+          {isNarrowed && found.length > 0 && (
+            <p className="hidden" role="status">
+              {found.length === 1 ? "1 dish" : `${found.length} dishes`}
+            </p>
+          )}
+          <p className="fine">
+            Veg means no meat, fish or egg. If you have an allergy, tell us before you order.{" "}
+            <Link href="/privacy">What we keep about you</Link>
           </p>
         </div>
         {(seat === "reading" || seat === "over") && (
@@ -142,15 +168,9 @@ export function Menu() {
               : "Sitting in the café? Scan the code on your table to order."}
           </p>
         )}
-        {cart.count > 0 && seat !== "over" && (
-          <div className="foot review">
-            <Link className="do do-plain" href={`${base}/order`}>
-              <span>Review order</span>
-              <span aria-live="polite">{money(cart.total)}</span>
-            </Link>
-          </div>
-        )}
+        <Tray />
       </main>
+      {sheet && <Sheet key={sheet.id} dish={sheet} />}
     </>
   );
 }
@@ -165,6 +185,67 @@ function matches(dish: Dish, words: string[]) {
     .join(" ")
     .toLowerCase();
   return words.every((word) => text.includes(word));
+}
+
+function nothing(query: string, { veg, spicy }: typeof NO_FILTER) {
+  const kind = [spicy && "spicy", veg && "vegetarian"].filter(Boolean).join(" ");
+  const what = kind ? `Nothing ${kind}` : "Nothing";
+  return query.trim()
+    ? `${what} on the menu matches “${query.trim()}”.`
+    : `${what} on the menu right now.`;
+}
+
+/**
+ * The section being read, and a way to go to another. Beside the table the list
+ * scrolls by itself; on a phone the whole page does, under the search and tabs.
+ */
+function useSection(list: React.RefObject<HTMLDivElement | null>) {
+  const [section, setSection] = useState<string | null>(null);
+  const sections = () => [...(list.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])];
+  /** How far down a section starts, below whatever covers the top of the list. */
+  const topOf = (element: HTMLElement) => {
+    const bar = list.current?.parentElement?.querySelector(".menu-top");
+    const edge = isCompact()
+      ? (bar?.getBoundingClientRect().height ?? 0)
+      : (list.current?.getBoundingClientRect().top ?? 0);
+    return element.getBoundingClientRect().top - edge;
+  };
+  const read = useEffectEvent(() => {
+    // The last sections may be too short to ever reach the top.
+    const scroller = isCompact() ? document.documentElement : list.current!;
+    const left = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+    const isEnd = scroller.scrollTop > 0 && left < 2;
+    const now = isEnd ? sections().at(-1) : sections().findLast((element) => topOf(element) < 48);
+    const id = now?.dataset.section ?? null;
+    if (id === section) return;
+    setSection(id);
+    // Bring its tab into view, without moving the page.
+    const tabs = list.current?.parentElement?.querySelector<HTMLElement>(".tabs");
+    const tab = tabs?.children[now ? sections().indexOf(now) : 0] as HTMLElement | undefined;
+    if (tabs && tab)
+      tabs.scrollTo({ left: tab.offsetLeft - (tabs.clientWidth - tab.clientWidth) / 2 });
+  });
+  useEffect(() => {
+    const element = list.current;
+    const listen = () => read();
+    listen();
+    window.addEventListener("scroll", listen, { passive: true });
+    element?.addEventListener("scroll", listen, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", listen);
+      element?.removeEventListener("scroll", listen);
+    };
+  }, [list]);
+
+  function jump(id: string) {
+    const to = sections().find((element) => element.dataset.section === id);
+    if (!to) return;
+    (isCompact() ? window : list.current!).scrollBy({
+      top: topOf(to),
+      behavior: isCalm() ? "auto" : "smooth",
+    });
+  }
+  return [section, jump] as const;
 }
 
 /** Whose table this is, written on the stone, and the way back to a live order. */
@@ -194,181 +275,60 @@ function Sign() {
   );
 }
 
-function Row({
-  dish,
-  open,
-  onPick,
-}: {
-  dish: Dish;
-  open: boolean;
-  onPick: (dish: Dish) => void;
-}) {
-  const [picked, setOptionIds] = useState(() => defaultOptions(dish));
-  // The menu can change while it is open; forget options it no longer has.
-  const offered = dish.groups.flatMap((group) => group.options.map(({ id }) => id));
-  const optionIds = picked.filter((id) => offered.includes(id));
-  const priced = priceItem(dish, optionIds);
-  return (
-    <li data-open={open} data-out={!dish.isAvailable}>
-      <h3>
-        <button className="row" aria-expanded={open} onClick={() => onPick(dish)}>
-          {!open && (
-            <span className="thumb">
-              <Face name="" image={dish.image} sizes="64px" />
-            </span>
-          )}
-          <span className="row-name">{dish.name}</span>
-          <span className="row-price">
-            {dish.isAvailable ? money((open && priced?.unit) || dish.price) : "Sold out"}
+/** What always stays under the thumb: the order being put together, or the last one sent. */
+function Tray() {
+  const { base, cart, seat, visit } = useTable();
+  const latest = visit?.orders[0];
+  if (seat === "over" || seat === "reading") return null;
+  if (cart.count)
+    return (
+      <div className="foot tray">
+        <Link className="do do-plain" href={`${base}/order`}>
+          <span className="tray-count" aria-hidden="true" key={cart.count}>
+            {cart.count}
           </span>
-        </button>
-      </h3>
-      {open && <Choose dish={dish} optionIds={optionIds} setOptionIds={setOptionIds} />}
+          <span className="tray-name">Your order</span>
+          <span>{money(cart.total)}</span>
+          <span className="hidden">
+            {cart.count === 1 ? "1 thing in it" : `${cart.count} things in it`}
+          </span>
+        </Link>
+      </div>
+    );
+  if (!latest || !isMoving(latest.status)) return null;
+  return (
+    <div className="foot tray">
+      <Link className="do do-line tray-live" href={`${base}/orders/${latest.id}`}>
+        <span>{ORDER_LINK[latest.status]}</span>
+        {latest.due && latest.due.minutes > 0 && <span>{latest.due.minutes} min</span>}
+      </Link>
+    </div>
+  );
+}
+
+/** One dish in the list. Its picture, words and price are always in the same place. */
+function Row({ dish, isFront, onPick }: { dish: Dish; isFront: boolean; onPick: () => void }) {
+  return (
+    <li>
+      <button
+        className="row"
+        data-dish={dish.id}
+        data-front={isFront}
+        data-out={!dish.isAvailable}
+        aria-haspopup="dialog"
+        onClick={onPick}
+      >
+        <span className="thumb">
+          <Face name="" image={dish.image} sizes="72px" />
+        </span>
+        <span className="row-words">
+          <span className="row-name">
+            {dish.name} <Marks isVeg={dish.isVeg} isSpicy={dish.isSpicy} short />
+          </span>
+          {dish.description && <span className="row-more">{dish.description}</span>}
+        </span>
+        <span className="row-price">{dish.isAvailable ? money(dish.price) : "Sold out"}</span>
+      </button>
     </li>
-  );
-}
-
-function Choose({
-  dish,
-  optionIds,
-  setOptionIds,
-}: {
-  dish: Dish;
-  optionIds: string[];
-  setOptionIds: (ids: string[]) => void;
-}) {
-  const { addToCart, seat } = useTable();
-  const canOrder = seat === "new" || seat === "here";
-  const [note, setNote] = useState<string | null>(null);
-  const [added, setAdded] = useState(0);
-  const priced = priceItem(dish, optionIds);
-  useEffect(() => {
-    if (!added) return;
-    const timer = setTimeout(() => setAdded(0), 1500);
-    return () => clearTimeout(timer);
-  }, [added]);
-
-  return (
-    <form
-      className="choose"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!priced) return;
-        addToCart({
-          itemId: dish.id,
-          // Menu order, so the same choices always make the same line.
-          optionIds: priced.options.map(({ id }) => id),
-          note: note?.trim() ?? "",
-          quantity: 1,
-        });
-        setAdded(added + 1);
-        setNote(null);
-      }}
-    >
-      {dish.description && <p className="lead">{dish.description}</p>}
-      <div className="choices">
-        {dish.groups.map((group) => (
-          <Group
-            key={group.id}
-            group={group}
-            chosen={optionIds}
-            onToggle={(option) => setOptionIds(toggle(optionIds, group, option))}
-          />
-        ))}
-        {canOrder && dish.isAvailable && note === null && (
-          <button type="button" className="quiet" onClick={() => setNote("")}>
-            Add a note
-          </button>
-        )}
-      </div>
-      {note !== null && (
-        <input
-          className="field"
-          aria-label={`A note about the ${dish.name}`}
-          placeholder="No sugar, extra hot, allergies"
-          autoFocus
-          value={note}
-          maxLength={MAX_NOTE}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      )}
-      {canOrder && (
-        <div className="add">
-          <button className="do" disabled={!priced}>
-            <span aria-live="polite">
-              {!dish.isAvailable
-                ? "Sold out"
-                : !priced
-                  ? "Choose your options"
-                  : added
-                    ? "On your table"
-                    : "Add to table"}
-            </span>
-          </button>
-        </div>
-      )}
-    </form>
-  );
-}
-
-function toggle(chosen: string[], group: OptionGroup, option: Option) {
-  const ids = group.options.map(({ id }) => id);
-  if (group.max === 1 && group.min === 1)
-    return [...chosen.filter((id) => !ids.includes(id)), option.id];
-  if (chosen.includes(option.id)) return chosen.filter((id) => id !== option.id);
-  const kept = chosen.filter((id) => ids.includes(id));
-  // At the limit, the newest choice replaces the oldest.
-  const dropped = kept.length >= group.max ? kept[0] : null;
-  return [...chosen.filter((id) => id !== dropped), option.id];
-}
-
-/** "Whole milk, Oat, Almond": once the first option has said it, the rest needn't. */
-const withoutGroup = (option: string, group: string) =>
-  option.toLowerCase().endsWith(` ${group.toLowerCase()}`)
-    ? option.slice(0, -group.length - 1)
-    : option;
-
-function Group({
-  group,
-  chosen,
-  onToggle,
-}: {
-  group: OptionGroup;
-  chosen: string[];
-  onToggle: (option: Option) => void;
-}) {
-  const one = group.min === 1 && group.max === 1;
-  const several = !one && group.options.length > 1;
-  return (
-    <fieldset data-several={several}>
-      {/* The choices say what they are; a limit has to be spelled out. */}
-      <legend className={several ? undefined : "hidden"}>
-        {group.name}
-        {group.max > 1 && group.max < group.options.length && `, up to ${group.max}`}
-      </legend>
-      <div className="pills">
-        {group.options.map((option, i) => (
-          <label key={option.id} className="pill">
-            <input
-              type={one ? "radio" : "checkbox"}
-              name={group.id}
-              checked={chosen.includes(option.id)}
-              disabled={!option.isAvailable}
-              onChange={() => onToggle(option)}
-            />
-            {i ? withoutGroup(option.name, group.name) : option.name}
-            {(!option.isAvailable || option.price > 0 || option.hint) && (
-              <span>
-                {!option.isAvailable
-                  ? "Sold out"
-                  : option.price
-                    ? `+${(option.price / 100).toLocaleString("en-IN")}`
-                    : option.hint}
-              </span>
-            )}
-          </label>
-        ))}
-      </div>
-    </fieldset>
   );
 }
