@@ -3,8 +3,9 @@
 Multi-tenant cafe and restaurant management SaaS. Product direction and
 architecture: see `CafeOS_Project_Context.md`.
 
-Status: the landing page and guest ordering are built. The kitchen, cashier and
-manager screens are still placeholders.
+Status: the landing page, guest ordering, and the staff screens (kitchen, cashier,
+ledger, team) are built. The menu, prices and tables are still edited in the
+database.
 
 ## Stack
 
@@ -56,13 +57,8 @@ pnpm cafe cards http://localhost:3000
 Scan one, or open the link in it on this computer. The first order asks for the
 counter code, which `pnpm cafe code` shows.
 
-There is no kitchen or cashier screen yet, so orders stay at "We've got your
-order". To see the rest, run this in a second terminal. It moves the sample
-café's orders along and settles bills that guests ask for:
-
-```bash
-pnpm demo:kitchen
-```
+To move the order along, open `/staff` in another browser. See
+[Staff](#staff) for the first account.
 
 ### Only from inside the café
 
@@ -106,24 +102,92 @@ How it works:
 - Dish pictures (`MenuItem.imageUrl`) look best as a plate from above, cut to its
   edge on a transparent background, like the ones in `public/dishes/`. Any other
   photo is cropped to a circle, and a dish without one gets its name on a bare plate.
-- A `Visit` is one party's stay at a table and holds all of their orders. The
-  cashier screen should close it by setting `closedAt` and clearing `openTableId`.
+- A `Visit` is one party's stay at a table and holds all of their orders. It ends
+  when a cashier closes the table.
+- When an order should be ready is its slowest dish (`MenuItem.prepMinutes`) plus two
+  minutes for each order in front. The kitchen can add five at a time.
+- Veg and Spicy on the menu are `MenuItem.isVeg` and `isSpicy`.
 - When a manager changes the menu, call `updateTag(menuTag(restaurantId))` so
   guests see it at once. Without that it takes up to a minute.
 
+## Staff
+
+Add the café's first owner, who is shown a password to sign in with at `/staff`:
+
+```bash
+pnpm cafe owner you@mail.com "Your name"
+```
+
+They add everyone else at `/team`.
+
+| | Kitchen board | Tables and payments | Undo a payment, close unpaid | Team |
+| --- | --- | --- | --- | --- |
+| Kitchen | yes | | | |
+| Cashier | serve and cancel | yes | | |
+| Manager | yes | yes | yes | yes, except owners |
+| Owner | yes | yes | yes | yes |
+
+- `src/lib/roles.ts` has these rules. Every function in `kitchen.ts`, `till.ts` and
+  `team.ts` checks them itself and only ever looks inside the person's own café.
+- A sign-in lasts 16 hours. Passwords are kept as scrypt hashes, and sessions as
+  hashes of the key in the cookie.
+- **CafeOS doesn't move any money.** The café takes cash, or a transfer to its own
+  eSewa or Khalti, and the cashier records it. A transfer needs its transaction code,
+  and a code can only be used once.
+- The ledger is never edited. Undoing a payment adds a second row that takes it back,
+  with a name and a reason.
+
+## Privacy and limits
+
+- `src/lib/retention.ts` erases what could point to a guest 30 days after a visit's
+  last order: which phone ordered, notes, and names given on a bill. Sales and
+  payments stay. Vercel calls `/api/retention` every night, and
+  `src/app/(customer)/privacy/page.tsx` tells guests about it, so change them together.
+- `src/lib/limits.ts` limits scans, orders, bill requests, counter codes and sign-ins.
+- The visitor counter is only on the landing page. Guests, staff and the landing page
+  each have a root layout of their own, and `next.config.ts` makes the browser refuse
+  the counter anywhere but `/`.
+
+## Deploying
+
+On Vercel, set:
+
+| Variable | Where | What |
+| --- | --- | --- |
+| `DATABASE_URL` | Production | The café's database |
+| `PREVIEW_DATABASE_URL` | Preview | A different database, such as a Neon branch |
+| `CRON_SECRET` | Production | Long random text; without it nothing is erased |
+
+Previews never open `DATABASE_URL`. Their build brings their own database up to date
+and adds the sample café. Without `PREVIEW_DATABASE_URL` they build, but have no
+database. Production isn't migrated by a build: run `pnpm db:deploy` first.
+
+## Tests
+
+`pnpm test` needs nothing. The other two need a database with "test" in its name in
+`TEST_DATABASE_URL`, brought up to date once with
+`DATABASE_URL=$TEST_DATABASE_URL pnpm db:deploy`.
+
+- `pnpm test`: prices, bills, splits, times
+- `pnpm test:db`: orders, payments, roles, limits and retention against Postgres
+- `pnpm test:e2e`: guests, kitchen and cashier in a real browser, on a phone and a
+  computer, with accessibility checks. Run `pnpm build` first, and the first time
+  `pnpm exec playwright install chromium`.
+
+GitHub runs all of them on every pull request (`.github/workflows/ci.yml`).
+
 ## Routes
 
-- `/` — marketing landing page
-- `/menu/[cafe]` — a café's menu for anyone to read (`/menu` opens the sample café's)
-- `/t/[token]` — what a table's QR code opens; it leads to `/table`
-- `/table` — guest ordering, for phones with a seat
-- `/kitchen`, `/cashier`, `/dashboard` — placeholders, closed in production until
-  there is a staff sign-in
+- `/`: marketing landing page
+- `/menu/[cafe]`: a café's menu for anyone to read (`/menu` opens the sample café's)
+- `/t/[token]`: what a table's QR code opens; it leads to `/table`
+- `/table`: guest ordering, for phones with a seat
+- `/privacy`: what is kept about guests
+- `/staff`: opens the right one of `/kitchen`, `/cashier`, `/ledger` and `/team`
 
 ## Scripts
 
 - `pnpm dev` / `pnpm build` / `pnpm start`
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:db`, `pnpm test:e2e`
 - `pnpm db:validate`, `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:deploy`, `pnpm db:seed`, `pnpm db:studio`
-- `pnpm cafe` — table cards, counter code and the café's place
-- `pnpm demo:kitchen`
+- `pnpm cafe`: table cards, counter code, the café's place and its owners
