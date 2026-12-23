@@ -12,7 +12,7 @@ const PROBLEMS: Record<Exclude<Presence, "here"> | "blocked" | "lost" | "offline
     "Your browser didn’t share your location. Allow it for this site, or ask at the counter for a code.",
   lost: "Your phone couldn’t find where you are. Try again, or ask at the counter for a code.",
   wrong: "That isn’t the code. It changes every few minutes, so ask for the latest one.",
-  wait: "Too many wrong codes at this table. Try again in half an hour, or order at the counter.",
+  wait: "Too many tries at this table. Try again in half an hour, or order at the counter.",
   over: "This table’s bill has been settled. Scan the code on your table to start again.",
   offline: "We couldn’t reach the café. Check your connection and try again.",
 };

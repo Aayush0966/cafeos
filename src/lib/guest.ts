@@ -2,11 +2,12 @@
 // everything else is looked up inside that seat's table and restaurant.
 import type { Prisma } from "@prisma/client";
 import { cacheLife, cacheTag } from "next/cache";
+import { balance, guestNames, METHODS, shareOf, type Method, type Split } from "./bill";
 import {
   describe,
   dishImage,
-  evenShare,
   MAX_LINES,
+  MAX_NAME,
   MAX_NOTE,
   MAX_QUANTITY,
   priceItem,
@@ -16,10 +17,12 @@ import {
   type LineInput,
 } from "./menu";
 import { prisma } from "./prisma";
+import { isMoving, minutesNeeded } from "./progress";
 import { lockTable, visitOf, type Seat } from "./seat";
-import type { Bill, Method, Split, TableView, VisitView } from "./visit";
+import type { Bill, Payer, TableView, VisitView } from "./visit";
 
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 /** Orders the kitchen has not looked at yet, per table. Stops runaway phones. */
 const MAX_WAITING = 12;
 
@@ -40,6 +43,8 @@ function toItem(
     image: dishImage(row.name, row.imageUrl),
     price: row.pricePaisa,
     isAvailable: row.isAvailable,
+    isVeg: row.isVeg,
+    isSpicy: row.isSpicy,
     groups: row.modifiers.map(({ group }) => ({
       id: group.id,
       name: group.name,
@@ -126,7 +131,11 @@ const visitInclude = {
       },
     },
   },
-  billRequests: { include: { items: true } },
+  billRequests: { orderBy: { createdAt: "asc" }, include: { items: true } },
+  payments: {
+    orderBy: { createdAt: "asc" },
+    include: { request: { select: { guestKey: true } }, reversedBy: { select: { id: true } } },
+  },
 } satisfies Prisma.VisitInclude;
 
 /**
@@ -161,21 +170,49 @@ async function describeVisit(
     (order) => order.status === "PLACED" || order.status === "ACCEPTED",
   );
   const kitchen = queued.length
-    ? await prisma.order.findMany({
-        where: {
-          restaurantId,
-          status: { in: ["PLACED", "ACCEPTED", "PREPARING"] },
-          createdAt: { gt: new Date(Date.now() - 3 * HOUR) },
-        },
-        select: { createdAt: true },
-      })
+    ? await prisma.order.findMany({ where: inKitchen(restaurantId), select: { createdAt: true } })
     : [];
 
-  const mine = visit.billRequests.find((request) => request.guestKey === guest);
-  const others = visit.billRequests.filter((request) => request !== mine);
-  const taken = new Map<string, number>();
-  for (const { orderItemId, quantity } of others.flatMap((other) => other.items))
-    taken.set(orderItemId, (taken.get(orderItemId) ?? 0) + quantity);
+  const owed = balance(visit.orders, visit.payments);
+  const open = visit.billRequests.filter(({ paidAt }) => !paidAt);
+  const mine = open.find((request) => request.guestKey === guest);
+  const others = open.filter((request) => request !== mine);
+  const taken = countItems(others);
+  const paid = countItems(visit.billRequests.filter(({ paidAt }) => paidAt));
+  const prices = new Map(
+    visit.orders.flatMap(({ items }) => items.map((item) => [item.id, item.pricePaisa])),
+  );
+  const name = guestNames([...visit.orders.toReversed(), ...visit.billRequests].map(({ guestKey }) => guestKey));
+  const payers: Payer[] = [
+    ...visit.payments
+      .filter(({ reversesId, reversedBy }) => !reversesId && !reversedBy)
+      .map((payment) => ({
+        id: payment.id,
+        who: payment.payerName ?? "At the counter",
+        isMe: payment.request?.guestKey === guest,
+        method: payment.method,
+        amount: payment.amountPaisa,
+        isPaid: true,
+      })),
+    ...open
+      .map((request) => ({
+        id: request.id,
+        who: request.payerName ?? name(request.guestKey),
+        isMe: request === mine,
+        method: request.method,
+        amount: shareOf(
+          owed,
+          request.split,
+          request.people,
+          request.items.reduce(
+            (sum, { orderItemId, quantity }) => sum + (prices.get(orderItemId) ?? 0) * quantity,
+            0,
+          ),
+        ),
+        isPaid: false,
+      }))
+      .filter(({ amount }) => amount > 0),
+  ];
 
   return {
     id: visit.id,
@@ -192,8 +229,18 @@ async function describeVisit(
       ahead: queued.includes(order)
         ? kitchen.filter((other) => other.createdAt < order.createdAt).length
         : 0,
+      due:
+        order.readyBy && isMoving(order.status) && order.status !== "READY"
+          ? {
+              at: clock.format(order.readyBy),
+              minutes: Math.ceil((order.readyBy.getTime() - Date.now()) / MINUTE),
+            }
+          : null,
       lines: order.items.map((item) => ({
         id: item.id,
+        itemId: item.menuItemId,
+        options: item.options.map((option) => option.nameSnapshot),
+        note: item.note ?? "",
         name: item.nameSnapshot,
         image: dishImage(item.nameSnapshot, item.menuItem?.imageUrl ?? null),
         detail: [
@@ -205,29 +252,42 @@ async function describeVisit(
         quantity: item.quantity,
         unit: item.pricePaisa,
         taken: taken.get(item.id) ?? 0,
+        paid: paid.get(item.id) ?? 0,
       })),
     })),
-    total: visitTotal(visit.orders),
+    owed,
     bill: mine
       ? {
           split: mine.split,
           people: mine.people,
           method: mine.method,
+          name: mine.payerName ?? "",
           amount: mine.amountPaisa,
           items: Object.fromEntries(
             mine.items.map((item) => [item.orderItemId, item.quantity]),
           ),
         }
       : null,
-    askedByOthers: others.reduce((sum, other) => sum + other.amountPaisa, 0),
+    evenly: others.find(({ split }) => split === "EVEN")?.people ?? null,
+    payers,
   };
 }
 
-const visitTotal = (orders: { status: string; totalPaisa: number }[]) =>
-  orders.reduce(
-    (sum, order) => sum + (order.status === "CANCELLED" ? 0 : order.totalPaisa),
-    0,
-  );
+/** Orders the kitchen still has to make. One this old was forgotten. */
+const inKitchen = (restaurantId: string) =>
+  ({
+    restaurantId,
+    status: { in: ["PLACED", "ACCEPTED", "PREPARING"] },
+    createdAt: { gt: new Date(Date.now() - 3 * HOUR) },
+  }) satisfies Prisma.OrderWhereInput;
+
+/** How many of each order line some requests cover. */
+function countItems(requests: { items: { orderItemId: string; quantity: number }[] }[]) {
+  const counts = new Map<string, number>();
+  for (const { orderItemId, quantity } of requests.flatMap(({ items }) => items))
+    counts.set(orderItemId, (counts.get(orderItemId) ?? 0) + quantity);
+  return counts;
+}
 
 export type OrderProblem = "invalid" | "here" | "over" | "changed" | "busy";
 
@@ -293,6 +353,9 @@ export async function createOrder(
       });
     }
 
+    const ahead = await tx.order.count({ where: inKitchen(restaurantId) });
+    const minutes = minutesNeeded(rows.map(({ prepMinutes }) => prepMinutes), ahead);
+
     const { id } = await tx.order.create({
       data: {
         restaurantId,
@@ -302,6 +365,7 @@ export async function createOrder(
         clientKey: order.key,
         totalPaisa: total,
         createdAt: now,
+        readyBy: new Date(now.getTime() + minutes * MINUTE),
         items: {
           create: lines.map((line, position) => ({
             menuItemId: line.itemId,
@@ -340,10 +404,9 @@ export async function requestBill(
     });
     if (!visit || visit.closedAt) return "changed";
 
-    const total = visitTotal(visit.orders);
-    let amount = total;
+    const mine = visit.billRequests.find(({ guestKey, paidAt }) => guestKey === guest && !paidAt);
     const items = Object.entries(bill.split === "ITEMS" ? bill.items : {});
-    if (bill.split === "EVEN") amount = evenShare(total, bill.people).share;
+    let sum = 0;
     if (bill.split === "ITEMS") {
       const lines = new Map(
         visit.orders
@@ -351,33 +414,33 @@ export async function requestBill(
           .flatMap((order) => order.items)
           .map((item) => [item.id, item]),
       );
-      const others = visit.billRequests
-        .filter((request) => request.guestKey !== guest)
-        .flatMap((request) => request.items);
-      amount = 0;
+      const taken = countItems(visit.billRequests.filter((request) => request !== mine));
       for (const [id, quantity] of items) {
         const line = lines.get(id);
-        const taken = others
-          .filter((other) => other.orderItemId === id)
-          .reduce((sum, other) => sum + other.quantity, 0);
-        if (!line || quantity > line.quantity - taken) return "changed";
-        amount += line.pricePaisa * quantity;
+        if (!line || quantity > line.quantity - (taken.get(id) ?? 0)) return "changed";
+        sum += line.pricePaisa * quantity;
       }
     }
+    const amount = shareOf(balance(visit.orders, visit.payments), bill.split, bill.people, sum);
     if (amount <= 0 || amount !== bill.amount) return "changed";
 
     const data = {
       split: bill.split,
       people: bill.split === "EVEN" ? bill.people : 1,
       method: bill.method,
+      payerName: bill.name || null,
       amountPaisa: amount,
     };
     const create = items.map(([orderItemId, quantity]) => ({ orderItemId, quantity }));
-    await tx.billRequest.upsert({
-      where: { visitId_guestKey: { visitId: visit.id, guestKey: guest } },
-      create: { ...data, visitId: visit.id, guestKey: guest, items: { create } },
-      update: { ...data, items: { deleteMany: {}, create } },
-    });
+    if (mine)
+      await tx.billRequest.update({
+        where: { id: mine.id },
+        data: { ...data, items: { deleteMany: {}, create } },
+      });
+    else
+      await tx.billRequest.create({
+        data: { ...data, visitId: visit.id, guestKey: guest, items: { create } },
+      });
     return "ok";
   });
 }
@@ -414,9 +477,9 @@ function parseOrder(input: unknown) {
 
 function parseBill(input: unknown): Bill | null {
   if (!isRecord(input) || !isRecord(input.items)) return null;
-  const { split, method, people, amount, items } = input;
+  const { split, method, people, name, amount, items } = input;
   if (!["WHOLE", "ITEMS", "EVEN"].includes(split as string)) return null;
-  if (!["CASH", "CARD", "QR"].includes(method as string)) return null;
+  if (!METHODS.includes(method as Method) || typeof name !== "string") return null;
   if (!isCount(people, 20) || !Number.isSafeInteger(amount)) return null;
   const chosen = Object.entries(items);
   if (chosen.length > 400) return null;
@@ -425,6 +488,7 @@ function parseBill(input: unknown): Bill | null {
     split: split as Split,
     method: method as Method,
     people,
+    name: name.replaceAll("\0", "").trim().slice(0, MAX_NAME),
     amount: amount as number,
     items: items as Record<string, number>,
   };

@@ -1,14 +1,12 @@
 /*
  * The landing page: one table that stays put while the story passes over it.
- * Class names differ from those in the menu's guest.css: both stylesheets stay
- * loaded when someone goes from one to the other.
  *
  * Everything in the view is laid out on a stage of 1440 x 850, or 390 x 720 on a
  * phone, which is then scaled to the window; px in here are px of that stage.
  * tour.ts drives it from the scroll position: --in for each layer on the table,
  * --up for each chapter's words, --cx/--cy/--r for the round of stone.
  */
-/* Set by tour.ts. Next.js keeps this page in the document, hidden, while the menu is open. */
+/* Set by tour.ts. */
 html:root.on-landing {
   background: #d6cfc4;
   scrollbar-color: #97707a #d6cfc4;

@@ -1,5 +1,6 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { addressOf, isAllowed } from "@/lib/limits";
 import { SEAT_LASTS, takeSeat } from "@/lib/seat";
 import { SEAT_COOKIE } from "../../table/seat-cookie";
 
@@ -10,6 +11,7 @@ import { SEAT_COOKIE } from "../../table/seat-cookie";
  */
 export async function GET(_: Request, { params }: RouteContext<"/t/[token]">) {
   const { token } = await params;
+  if (!(await isAllowed("scan", addressOf(await headers())))) redirect("/t/wait");
   const jar = await cookies();
   const key = await takeSeat(token, jar.get(SEAT_COOKIE)?.value);
   if (!key) redirect("/t");

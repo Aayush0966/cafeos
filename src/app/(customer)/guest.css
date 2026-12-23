@@ -10,6 +10,9 @@
   inherits: true;
   initial-value: 1;
 }
+html:has(.guest dialog[open]) {
+  overflow: hidden;
+}
 html:has(.guest) {
   background: #45121f;
   font-size: clamp(100%, min(1.111vw, 1.951svh), 135%);
@@ -32,7 +35,12 @@ html:has(.guest) {
   min-height: var(--h);
   background: var(--room);
   color: var(--cloth);
-  font: 400 1.125rem/1.4 var(--ysabeau), Optima, Candara, sans-serif;
+  font:
+    400 1.125rem/1.4 var(--ysabeau),
+    Optima,
+    Candara,
+    sans-serif;
+  font-variant-numeric: lining-nums tabular-nums;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 
@@ -137,12 +145,9 @@ html:has(.guest) {
   --r: var(--wr);
   --s: var(--ws);
   opacity: var(--wo);
-  transform: translate(
-      calc(var(--mid-x) - var(--plate) / 2),
-      calc(var(--mid-y) - var(--plate) / 2)
-    )
-    rotate(var(--a)) translateX(calc(var(--r) * var(--d) * var(--grow)))
-    rotate(calc(-1 * var(--a))) scale(calc(var(--s) * var(--grow)));
+  transform: translate(calc(var(--mid-x) - var(--plate) / 2), calc(var(--mid-y) - var(--plate) / 2))
+    rotate(var(--a)) translateX(calc(var(--r) * var(--d) * var(--grow))) rotate(calc(-1 * var(--a)))
+    scale(calc(var(--s) * var(--grow)));
   cursor: pointer;
 }
 .dish[data-front="true"] {
@@ -169,7 +174,7 @@ html:has(.guest) {
 .plate[data-lifted="true"] {
   --lift: 1.07;
 }
-.plate[data-whose="taken"] {
+.plate:is([data-whose="taken"], [data-whose="paid"]) {
   opacity: 0.5;
 }
 .plate::after {
@@ -429,12 +434,10 @@ html:has(.guest) {
   text-decoration-thickness: 1px;
   text-underline-offset: 0.25em;
 }
-@media (hover: hover) {
-  .middle .quiet,
-  .middle .quiet:hover {
-    align-self: center;
-    color: var(--ink);
-  }
+.guest .middle .quiet,
+.guest .middle .quiet:hover {
+  align-self: center;
+  color: var(--ink);
 }
 
 .guest .do {
@@ -536,6 +539,11 @@ html:has(.guest) {
   background: var(--cloth);
   box-shadow: none;
   color: var(--ink);
+}
+.pill .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0 -0.125rem;
 }
 .guest .pill:has(:disabled) {
   color: var(--later);
@@ -658,8 +666,50 @@ html:has(.guest) {
   }
 }
 .offline {
-  margin-top: 1rem;
-  color: var(--butter);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.5rem 0.5rem 1.125rem;
+  border-radius: 1.125rem;
+  background: var(--butter);
+  color: var(--ink);
+  line-height: 1.25;
+
+  button {
+    flex: none;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border-radius: 1.4rem;
+    background: var(--room);
+    color: var(--cloth);
+    font-weight: 500;
+  }
+  :focus-visible {
+    outline-color: var(--room);
+  }
+}
+/* Said once, above whatever is at the bottom of the screen, then gone. */
+.news {
+  position: fixed;
+  z-index: 6;
+  bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+
+  span {
+    display: block;
+    padding: 0.625rem 1.25rem;
+    border-radius: 1.5rem;
+    background: var(--butter);
+    color: var(--ink);
+    font-weight: 500;
+    white-space: nowrap;
+    animation: appear 0.25s;
+  }
 }
 
 /* The menu */
@@ -670,9 +720,40 @@ html:has(.guest) {
 .menu-top {
   flex: none;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.search {
+  display: flex;
+  gap: 0.5rem;
+}
+.find {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+
+  .field {
+    height: 2.75rem;
+    padding: 0 2.75rem 0 2.75rem;
+  }
+  > .icon {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.875rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--soft);
+    pointer-events: none;
+  }
+  button {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 .tabs,
 .list,
@@ -707,16 +788,6 @@ html:has(.guest) {
     outline-offset: -2px;
   }
 }
-.find {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-}
-.menu > .field {
-  margin: 0.5rem 0;
-}
 .list {
   position: relative;
   flex: 1 1 0;
@@ -724,114 +795,330 @@ html:has(.guest) {
   margin-top: 0.875rem;
   padding-bottom: 2.5rem;
   overflow-y: auto;
-  mask-image: linear-gradient(
-    transparent,
-    #000 0.5rem calc(100% - 2.75rem),
-    transparent
-  );
+  mask-image: linear-gradient(transparent, #000 0.5rem calc(100% - 2.75rem), transparent);
 
   h2 {
     padding: 1.5rem 0 0.375rem;
     color: var(--soft);
   }
+  /* The first tab, right above it, already says it. */
   section:first-child h2 {
-    padding-top: 0;
+    position: absolute;
+    clip-path: inset(50%);
   }
-  /* The tab above already says it. */
-  section:first-child:has(li:first-child[data-open="true"]) h2 {
-    display: none;
-  }
-}
-.nothing {
-  font-size: 1.375rem;
 }
 .nothing:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
   padding: 1.75rem 0;
+  font-size: 1.375rem;
+}
+.fine {
+  margin-top: 1.75rem;
+  color: var(--soft);
+
+  a {
+    display: inline-block;
+    padding: 0.625rem 0;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
 }
 .row {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr minmax(4.25rem, auto);
   align-items: center;
   width: 100%;
-  min-height: 4.125rem;
+  padding: 0.625rem 0;
 
   .thumb {
     position: relative;
-    width: 3.25rem;
-    height: 3.25rem;
+    width: 4.5rem;
+    height: 4.5rem;
     margin-right: 1.125rem;
     border-radius: 50%;
     background: var(--clay);
     box-shadow: 2px 3px 6px rgb(18 2 6 / 0.4);
     transition: transform 0.5s var(--settle);
   }
+  .row-words {
+    min-width: 0;
+  }
   .row-name {
-    font-size: 1.5625rem;
-    line-height: 1.1;
+    display: block;
+    font-size: 1.4375rem;
+    line-height: 1.15;
     text-wrap: balance;
   }
-  .row-price {
-    margin-left: 1rem;
+  .row-more {
+    display: -webkit-box;
+    margin-top: 0.125rem;
+    overflow: hidden;
     color: var(--soft);
+    line-height: 1.25;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .marks {
+    display: inline-flex;
+    gap: 0.375rem;
+    margin-left: 0.25rem;
+  }
+  .row-price {
+    margin-left: 0.75rem;
+    font-size: 1.1875rem;
+    text-align: right;
+    white-space: nowrap;
   }
 }
 @media (hover: hover) {
   .row:hover .thumb {
-    transform: scale(1.12) rotate(8deg);
+    transform: scale(1.08) rotate(8deg);
   }
 }
-[data-out="true"] .thumb {
-  opacity: 0.45;
-}
-[data-open="true"] > h3 .row {
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  padding-top: 0.625rem;
-  cursor: default;
-
+/* Sold out: the plate loses its colour, and the words stay readable. */
+.row[data-out="true"] {
   .row-name {
-    font-size: min(3.875rem, 12.5cqi);
+    color: var(--soft);
+  }
+  .row-price {
+    color: var(--butter);
+  }
+}
+.guest [data-out="true"] .face {
+  filter: grayscale(1) brightness(0.75);
+}
+.marks {
+  display: flex;
+  gap: 0.75rem;
+  color: var(--soft);
+  font-size: 1rem;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .icon {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+.menu .tray {
+  padding-bottom: 1.875rem;
+}
+.tray .do {
+  justify-content: flex-start;
+}
+.tray .do span:last-of-type:not(.hidden),
+.tray-name + span {
+  margin-left: auto;
+}
+.tray-count {
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  height: 2rem;
+  margin-left: -0.5rem;
+  padding: 0 0.5rem;
+  border-radius: 1rem;
+  background: var(--room);
+  color: var(--cloth);
+  font-size: 1.125rem;
+  animation: count 0.35s var(--settle);
+}
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes count {
+  from {
+    transform: scale(1.35);
+  }
+}
+
+/* The menu's shape, before the menu is there */
+
+.bone {
+  display: block;
+  border-radius: 1rem;
+  background: var(--well);
+}
+.skeleton {
+  .bone {
+    animation: breathe 1.6s infinite alternate;
+  }
+  .bone-field {
+    width: 100%;
+    height: 2.75rem;
+    border-radius: 1.4rem;
+  }
+  .bone-tabs {
+    width: 70%;
+    height: 1.25rem;
+    margin: 0.75rem 0;
+  }
+  .row .thumb {
+    background: var(--well);
+    box-shadow: none;
+  }
+  .row-words .bone {
+    height: 1.25rem;
+  }
+  .row-words .bone-small {
+    max-width: 100%;
+    height: 0.875rem;
+    margin-top: 0.625rem;
+  }
+  .bone-price {
+    justify-self: end;
+    width: 3.5rem;
+    height: 1rem;
+  }
+}
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* One dish, close up. Beside the table it lies over the list, and the dish's
+   own plate, turned to the front, is the picture. */
+
+.guest .sheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: calc(100vw - var(--u) * 1.067);
+  max-width: none;
+  height: 100svh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--room);
+  color: var(--cloth);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  &::backdrop {
+    background: none;
+  }
+  &[open] {
+    animation: appear 0.3s;
+  }
+  /* The dialog's own focus, before anything in it has been reached. */
+  &:focus-visible {
+    outline: none;
+  }
+}
+.sheet-in {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: calc(35rem + min(56px, 3.4vw) + clamp(28px, 4vw, 72px));
+  min-height: 100%;
+  padding: 1.625rem clamp(28px, 4vw, 72px) 0 min(56px, 3.4vw);
+}
+.sheet-close {
+  position: absolute;
+  top: 1.25rem;
+  right: clamp(28px, 4vw, 72px);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--well);
+}
+.sheet-photo {
+  display: none;
+}
+.sheet-words {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin: auto 0;
+  padding: 3.5rem 0 1.5rem;
+
+  h2 {
+    font-size: clamp(2.5rem, 4.4vw, 4rem);
     font-weight: 300;
     line-height: 1;
     letter-spacing: -0.015em;
+    text-wrap: balance;
   }
-  .row-price {
-    color: var(--cloth);
+  .sheet-price {
+    display: flex;
+    align-items: center;
+    gap: 1.125rem;
+    margin-top: -0.375rem;
     font-size: 1.5rem;
   }
+  .marks {
+    font-size: 1.125rem;
+  }
+  .lead {
+    color: var(--soft);
+    font-size: 1.25rem;
+  }
+  .out {
+    color: var(--butter);
+    font-size: 1.25rem;
+  }
+  legend {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    font-weight: 500;
+  }
+  legend small {
+    color: var(--soft);
+    font-size: 1rem;
+    font-weight: 400;
+  }
 }
-.choose {
+.note {
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
-  padding: 0.5rem 0 1.5rem;
-  animation: appear 0.45s 0.08s backwards;
+  gap: 0.5rem;
+  font-weight: 500;
 
-  .lead {
-    margin-bottom: 0.625rem;
+  .field {
+    font-weight: 400;
   }
-  legend:not(.hidden) {
-    margin: 0.375rem 0;
+}
+.sheet-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: auto;
+  padding: 1rem 0 max(1.875rem, env(safe-area-inset-bottom));
+  background: var(--room);
+  box-shadow: 0 -14px 18px var(--room);
+
+  .do {
+    flex: 1;
+    justify-content: space-between;
+    white-space: nowrap;
+  }
+  .do-line {
+    justify-content: center;
+  }
+  .stepper {
+    flex: none;
+  }
+  > p {
     color: var(--soft);
   }
-}
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem 1.125rem;
-
-  /* Each group has its own line; the note shares the last one if it fits. */
-  fieldset:not(:last-of-type),
-  fieldset[data-several="true"] {
-    flex: 1 0 100%;
-  }
-}
-.add {
-  padding-top: 0.375rem;
-}
-.review {
-  padding: 0.5rem 0 1.875rem;
 }
 .scan-to-order {
   margin: 0;
@@ -857,9 +1144,6 @@ html:has(.guest) {
   column-gap: 1rem;
   padding: 1rem 0;
 
-  .line-name:not(:has(+ .line-detail)) {
-    grid-row: span 2;
-  }
   .line-name {
     grid-column: 1;
     font-size: 1.5625rem;
@@ -870,14 +1154,20 @@ html:has(.guest) {
     color: var(--soft);
     overflow-wrap: anywhere;
   }
-  .stepper,
-  .pill {
-    grid-area: 1 / 2 / span 2;
+  .stepper {
+    grid-area: 1 / 2 / span 3;
   }
   .line-sum {
-    grid-area: 1 / 3 / span 2;
+    grid-area: 1 / 3 / span 3;
     text-align: right;
   }
+}
+.lines li .line-off {
+  grid-column: 1;
+  justify-self: start;
+}
+.line-off {
+  margin-bottom: -0.625rem;
 }
 .lines + .small {
   flex: none;
@@ -888,16 +1178,12 @@ html:has(.guest) {
   .line {
     grid-template-columns: 1fr auto;
 
-    .stepper,
-    .pill {
-      grid-area: 1 / 2 / span 3;
-    }
-    .line-name {
-      grid-row: auto;
+    .stepper {
+      grid-area: 2 / 2 / span 2;
+      align-self: end;
     }
     .line-sum {
-      grid-area: auto / 1;
-      text-align: left;
+      grid-area: 1 / 2;
     }
   }
 }
@@ -923,24 +1209,102 @@ html:has(.guest) {
     margin-top: 1.5rem;
   }
 }
+.for {
+  margin-bottom: 0.375rem;
+  color: var(--soft);
+  font-size: 1.25rem;
+}
+.due {
+  margin-top: 1.5rem;
+
+  strong {
+    display: block;
+    font-size: 2rem;
+    font-weight: 400;
+    line-height: 1.15;
+  }
+  span {
+    color: var(--soft);
+  }
+}
+/* A line that fills with butter as the order moves along it. */
 .steps {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 2.5rem;
+  margin-top: 1.75rem;
   color: var(--later);
   font-size: 1.25rem;
 
   li {
+    position: relative;
     display: flex;
     justify-content: space-between;
+    padding: 0 0 1.125rem 2rem;
+    line-height: 1.5rem;
     transition: color 0.6s;
+  }
+  li::before {
+    content: "";
+    position: absolute;
+    top: 0.3125rem;
+    left: 0;
+    z-index: 1;
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 50%;
+    background: var(--room);
+    box-shadow: inset 0 0 0 2px var(--line);
+    transition: background 0.6s;
+  }
+  li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 0.75rem;
+    bottom: -0.75rem;
+    left: 0.375rem;
+    width: 2px;
+    background: var(--line);
+  }
+  li:last-child {
+    padding-bottom: 0;
   }
   [data-done="true"] {
     color: var(--soft);
   }
+  [data-done="true"]::before {
+    background: var(--butter);
+    box-shadow: none;
+  }
+  [data-done="true"]:has(+ [data-done="true"])::after {
+    background: var(--butter);
+  }
   [aria-current="step"] {
-    color: var(--butter);
+    color: var(--cloth);
+    font-weight: 500;
+  }
+}
+.what {
+  margin-top: 2rem;
+
+  h2 {
+    margin-bottom: 0.25rem;
+    color: var(--soft);
+  }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 0.375rem 0;
+  }
+  li > span:last-child {
+    flex: none;
+  }
+  small {
+    display: block;
+    color: var(--soft);
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .pill {
+    margin-top: 0.75rem;
   }
 }
 .others {
@@ -953,7 +1317,8 @@ html:has(.guest) {
     display: flex;
     justify-content: space-between;
     gap: 1.5rem;
-    padding: 0.625rem 0;
+    align-items: center;
+    min-height: 2.75rem;
   }
   a span:last-child {
     flex: none;
@@ -989,8 +1354,26 @@ html:has(.guest) {
   flex: none;
   margin-top: 1.375rem;
 }
-.bill-lines {
+.scrolls {
+  flex: 0 1 auto;
+  min-height: 0;
   margin-top: 0.875rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.tick {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0 0.75rem 0 2px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+[aria-pressed="true"] > .tick {
+  background: var(--butter);
+  box-shadow: none;
+}
+.bill-lines {
   font-size: 1.25rem;
 
   li:not(:has(button)),
@@ -1003,8 +1386,15 @@ html:has(.guest) {
     min-height: 2.875rem;
   }
   button {
+    justify-content: flex-start;
+    gap: 0;
     color: var(--soft);
     transition: color 0.2s;
+  }
+  button > span:last-child {
+    margin-left: auto;
+    padding-left: 1rem;
+    text-align: right;
   }
   @media (hover: hover) {
     button:not(:disabled):hover {
@@ -1019,12 +1409,79 @@ html:has(.guest) {
     color: var(--later);
   }
 }
+.scrolls > .note {
+  margin: 1rem 0 0.25rem;
+}
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
 .people {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 1.5rem;
+  margin: 0.25rem 0 1rem;
   font-size: 1.375rem;
+}
+.payers {
+  margin-top: 1.25rem;
+
+  h2 {
+    color: var(--soft);
+  }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.375rem 0;
+    font-size: 1.25rem;
+  }
+  small {
+    display: block;
+    color: var(--soft);
+    font-size: 1rem;
+  }
+  [data-paid="true"] small {
+    color: var(--butter);
+  }
+}
+.owed {
+  div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    color: var(--soft);
+  }
+  div:last-child {
+    color: var(--cloth);
+    font-size: 1.375rem;
+    font-weight: 500;
+  }
+}
+
+/* A page that is only words */
+
+.plain-page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem max(3rem, env(safe-area-inset-bottom));
+
+  h1 {
+    margin-bottom: 1.25rem;
+    font-size: 3rem;
+    font-weight: 300;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  h2 {
+    margin-top: 1.75rem;
+    font-size: 1.375rem;
+    font-weight: 500;
+  }
+  p + p {
+    margin-top: 0.75rem;
+  }
 }
 
 /* A plate taking its glaze. It waits a moment, so a quick answer shows nothing. */
@@ -1049,6 +1506,18 @@ html:has(.guest) {
   }
 }
 
+/* The one on the table right now, where both can be seen. */
+@media (min-width: 760px) and (min-aspect-ratio: 21/20) {
+  .list {
+    margin-left: -0.5rem;
+    padding-left: 0.5rem;
+  }
+  .row[data-front="true"] .thumb {
+    outline: 2px solid var(--butter);
+    outline-offset: 3px;
+  }
+}
+
 /* Phones and upright tablets: the table is at the top and the words below it. */
 @media (max-width: 759px), (max-aspect-ratio: 21/20) {
   .visit {
@@ -1061,11 +1530,11 @@ html:has(.guest) {
   }
   /* Browser bars leave phones little height, and the words need it more. */
   .visit:not([data-screen="welcome"]) {
-    --u: min(100vw, calc(var(--h) * 0.42));
+    --u: min(100vw, calc(var(--h) * 0.33));
   }
   .visit[data-screen="menu"] {
-    --u: min(100vw, calc(var(--h) * 0.45));
-    --mid-y: calc(var(--u) * 0.04);
+    --u: min(100vw, calc(var(--h) * 0.36));
+    --mid-y: calc(var(--u) * 0.075);
   }
   .visit[data-screen="welcome"] {
     --mid-y: calc(var(--h) / 2);
@@ -1094,6 +1563,9 @@ html:has(.guest) {
   }
   .middle-notice h1 {
     font-size: 3rem;
+  }
+  .middle .lead {
+    margin: 0.625rem 0 1.25rem;
   }
 
   .sign {
@@ -1137,6 +1609,15 @@ html:has(.guest) {
       display: none;
     }
   }
+  /* The way back to an order is already under the thumb. */
+  .visit:has(.tray) .sign {
+    a {
+      display: none;
+    }
+    .sign-cafe {
+      display: block;
+    }
+  }
 
   .panel {
     position: relative;
@@ -1168,28 +1649,111 @@ html:has(.guest) {
     background: var(--room);
     box-shadow: 0 -14px 18px var(--room);
   }
-  .review {
-    padding-top: 0.625rem;
-    background: linear-gradient(transparent, var(--room) 0.625rem);
-    box-shadow: none;
-  }
-  /* However long the options are, the button to add stays in reach. */
-  .add {
+  /* Search and sections stay at the top while the dishes go by under them. */
+  .menu-top {
     position: sticky;
-    bottom: 0;
-    z-index: 2;
+    top: 0;
+    z-index: 3;
     margin-inline: -1.25rem;
-    padding: 0.75rem 1.25rem;
-    background: linear-gradient(transparent, var(--room) 0.75rem);
+    padding: max(0.5rem, env(safe-area-inset-top)) 1.25rem 0;
+    background: var(--room);
+    box-shadow: 0 10px 12px -4px var(--room);
   }
-  .menu:has(.review) .add {
-    bottom: calc(3.75rem + max(1.375rem, env(safe-area-inset-bottom)));
-  }
-  .choose {
-    padding-bottom: 0.5rem;
 
-    .lead {
-      margin-bottom: 0.25rem;
+  /* From the bottom of the screen, within reach of a thumb. */
+  .guest .sheet {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 600px;
+    height: auto;
+    max-height: 94svh;
+    margin: 0 auto;
+    border-radius: 1.5rem 1.5rem 0 0;
+
+    &::backdrop {
+      background: rgb(28 5 11 / 0.72);
+    }
+    &[open] {
+      animation: rise 0.4s var(--settle);
+    }
+  }
+  .sheet-in {
+    padding: 0 1.25rem;
+  }
+  .sheet-close {
+    position: sticky;
+    top: 0.75rem;
+    right: auto;
+    align-self: flex-end;
+    margin: 0.75rem -0.5rem -3.75rem 0;
+  }
+  /* The plate, on a piece of the same stone. */
+  .sheet-photo {
+    display: grid;
+    place-items: center;
+    margin: 0 -1.25rem;
+    height: min(64vw, 38svh);
+    background: radial-gradient(circle at 50% -40%, var(--stone) 71%, transparent 71.4%);
+
+    > div {
+      position: relative;
+      width: min(56vw, 34svh);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--clay);
+      box-shadow: 2px 5px 12px rgb(38 24 18 / 0.4);
+    }
+    .face-named {
+      font-size: 1.75rem;
+    }
+  }
+  .sheet-words {
+    gap: 1rem;
+    margin: 0;
+    padding: 0.75rem 0 1rem;
+
+    h2 {
+      font-size: 2.375rem;
+    }
+    .sheet-price {
+      font-size: 1.375rem;
+    }
+  }
+  .sheet-foot {
+    margin-inline: -1.25rem;
+    padding: 0.75rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+
+    gap: 0.75rem;
+
+    .do {
+      padding-inline: 1.125rem;
+      font-size: 1.1875rem;
+    }
+    output {
+      width: 1.75rem;
+    }
+  }
+  .scrolls {
+    overflow: visible;
+  }
+  .menu .tray {
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+  /* Only the button stays in reach. The sums above it scroll with the page. */
+  .bill-foot {
+    display: contents;
+
+    > * {
+      margin-top: 1rem;
+    }
+    .ask {
+      position: sticky;
+      bottom: 0;
+      z-index: 3;
+      margin-top: auto;
+      margin-inline: -1.25rem;
+      padding: 1rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+      background: var(--room);
     }
   }
   .notice {
@@ -1208,53 +1772,19 @@ html:has(.guest) {
     gap: 1rem;
     font-size: 1.1875rem;
   }
-  .find {
-    margin-right: -0.625rem;
-  }
-  /* The open dish comes first, right under the one on the table. */
   .list {
-    display: flex;
     flex: none;
-    flex-direction: column;
-    margin-top: 0;
-    padding-bottom: 1.875rem;
+    margin-top: 0.25rem;
+    padding-bottom: 1rem;
     overflow: visible;
     mask-image: none;
-
-    section,
-    ul {
-      display: contents;
-    }
-    [data-open="true"] {
-      order: -1;
-    }
-    section h2,
-    section:first-child:has(li:first-child[data-open="true"]) h2 {
-      display: block;
-      padding: 1.5rem 0 0.375rem;
-    }
-    section:has(li:only-child[data-open="true"]) h2 {
-      display: none;
-    }
   }
-  [data-open="true"] > h3 .row {
-    min-height: 0;
-    padding-top: 0.75rem;
-
-    .row-name {
-      font-size: 2.5rem;
-    }
-  }
-
   .progress {
     margin: 0.5rem 0 1.5rem;
 
     h1 {
       font-size: 3.125rem;
     }
-  }
-  .steps {
-    margin-top: 1.625rem;
   }
   .amount {
     margin: 0.25rem 0 0.375rem;

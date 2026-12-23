@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getMenu } from "@/lib/guest";
 import { Menu } from "../../table/menu/menu";
-import { Loading } from "../../table/parts";
+import { MenuSkeleton } from "../../table/parts";
 import { TableProvider } from "../../table/provider";
 
 type Props = PageProps<"/menu/[cafe]">;
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** A café's menu for anyone to read. Ordering takes a seat at one of its tables. */
 export default function Page({ params }: Props) {
   return (
-    <Suspense fallback={<Loading label="Opening the menu" />}>
+    <Suspense fallback={<MenuSkeleton />}>
       <PublicMenu params={params} />
     </Suspense>
   );

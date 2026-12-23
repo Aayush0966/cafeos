@@ -13,9 +13,16 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { Cafe, Item, LineInput } from "@/lib/menu";
-import { isMoving, startDraft, type BillDraft, type TableView, type VisitView } from "@/lib/visit";
+import { isMoving } from "@/lib/progress";
+import {
+  startDraft,
+  type BillDraft,
+  type OrderView,
+  type TableView,
+  type VisitView,
+} from "@/lib/visit";
 import { placeOrder } from "./actions";
-import { cartStore, priceCart } from "./cart";
+import { cartStore, priceCart, sameAgain } from "./cart";
 import { Stage } from "./stage";
 
 const SCREENS = {
@@ -46,20 +53,29 @@ type Table = {
   /** The dish in front of the guest, as a place in `dishes`. */
   chosen: number;
   choose: (id: string) => void;
+  /** The dish whose sheet is open, with its options and the button to add it. */
+  sheet: Dish | null;
+  openDish: (id: string) => void;
+  closeDish: () => void;
   cart: ReturnType<typeof priceCart>;
   addToCart: (line: LineInput) => void;
   changeLine: ReturnType<typeof cartStore>["change"];
+  /** Puts an earlier order in the cart again, and returns what had to be left out. */
+  orderAgain: (order: OrderView) => string[];
   /** undefined while we don't know yet. */
   visit: VisitView | null | undefined;
   showView: (view: TableView) => void;
   /** False while the café can't be reached. */
   online: boolean;
+  retry: () => void;
   place: () => Promise<void>;
   /** The order is waiting for the guest to show they are in the café. */
   proving: boolean;
   setProving: (proving: boolean) => void;
   placing: boolean;
   problem: string | null;
+  /** Something small that just happened, said once. */
+  news: string | null;
   /** Plates of this dish from this one on have just been added. */
   landing: { itemId: string; from: number } | null;
   landed: () => void;
@@ -83,6 +99,7 @@ const PROBLEMS = {
   busy: "The kitchen still has your last orders to look at. Try again in a few minutes.",
   over: "Your last bill is settled. Scan the code on your table to start a new one.",
   invalid: "We couldn’t read that order. Take off the last thing you added and try again.",
+  wait: "That’s a lot of tries at once. Wait a minute and place your order again.",
 };
 
 export function TableProvider({
@@ -102,7 +119,7 @@ export function TableProvider({
   const saved = useSyncExternalStore(store.subscribe, store.get, store.server);
   const cart = useMemo(() => priceCart(cafe, saved), [cafe, saved]);
   const gone = useCallback(() => router.refresh(), [router]);
-  const { view, showView, online } = useView(!!table, screen !== "menu", gone);
+  const { view, showView, online, retry } = useView(!!table, screen !== "menu", gone);
   const visit = view && view.visit;
   const seat = table ? (view?.seat ?? "new") : "reading";
   const [proving, setProving] = useState(false);
@@ -113,6 +130,8 @@ export function TableProvider({
     [cafe],
   );
   const [chosenId, choose] = useState<string | null>(null);
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const [news, setNews] = useState<string | null>(null);
   const [landing, setLanding] = useState<Table["landing"]>(null);
   const [lifted, lift] = useState<number | null>(null);
   const [draft, setDraft] = useState<BillDraft | null>(null);
@@ -123,6 +142,23 @@ export function TableProvider({
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [screen, orderId]);
+
+  // The phone's back button closes the sheet, so an open one is a step in its history.
+  useEffect(() => {
+    const close = () => setSheetId(null);
+    window.addEventListener("popstate", close);
+    return () => window.removeEventListener("popstate", close);
+  }, []);
+  useEffect(() => {
+    if (!news) return;
+    const timer = setTimeout(() => setNews(null), 2500);
+    return () => clearTimeout(timer);
+  }, [news]);
+  function openDish(id: string) {
+    choose(id);
+    if (!sheetId) window.history.pushState(window.history.state, "");
+    setSheetId(id);
+  }
 
   async function place() {
     if (placing || !cart.count || cart.blocked) return;
@@ -169,6 +205,9 @@ export function TableProvider({
           dishes.findIndex(({ id }) => id === chosenId),
         ),
         choose,
+        sheet: (screen === "menu" && dishes.find(({ id }) => id === sheetId)) || null,
+        openDish,
+        closeDish: () => sheetId && window.history.back(),
         cart,
         addToCart(line) {
           setProblem(null);
@@ -177,19 +216,31 @@ export function TableProvider({
             .reduce((sum, { quantity }) => sum + quantity, 0);
           setLanding({ itemId: line.itemId, from });
           store.add(line);
+          const name = dishes.find(({ id }) => id === line.itemId)?.name;
+          setNews(`${line.quantity > 1 ? `${line.quantity} × ${name}` : name} added`);
         },
         changeLine(index, quantity) {
           setProblem(null);
           store.change(index, quantity);
         },
+        orderAgain(order) {
+          const { lines, missing } = sameAgain(cafe, order);
+          lines.forEach(store.add);
+          setProblem(
+            missing.length ? `We left out what isn’t on today: ${missing.join(", ")}.` : null,
+          );
+          return missing;
+        },
         visit,
         showView,
         online,
+        retry,
         place,
         proving,
         setProving,
         placing,
         problem,
+        news,
         landing,
         landed: () => setLanding(null),
         lifted,
@@ -201,6 +252,9 @@ export function TableProvider({
       <div className="visit" data-screen={screen}>
         <Stage />
         {children}
+        <p className="news" role="status">
+          {news && screen === "menu" && <span>{news}</span>}
+        </p>
       </div>
     </TableContext>
   );
@@ -216,16 +270,31 @@ function useView(seated: boolean, watching: boolean, gone: () => void) {
   const visit = view?.visit;
   const [online, setOnline] = useState(true);
   const changes = useRef(0);
+  const askNow = useRef<() => void>(undefined);
   const moving =
     !!visit &&
     !visit.settled &&
-    (visit.bill !== null || visit.orders.some((order) => isMoving(order.status)));
+    // Once anyone asks to pay, what's left can change at any moment.
+    (visit.payers.length > 0 || visit.orders.some((order) => isMoving(order.status)));
   const wait = moving ? (watching ? 4000 : 20000) : watching && visit ? 15000 : 60000;
 
   const showView = useCallback((next: TableView) => {
     changes.current++;
     setView(next);
   }, []);
+
+  // Someone only reading the menu has nothing to ask for, but still wants to
+  // know why the next page won't open.
+  useEffect(() => {
+    const lost = () => setOnline(false);
+    const found = () => !seated && setOnline(true);
+    window.addEventListener("offline", lost);
+    window.addEventListener("online", found);
+    return () => {
+      window.removeEventListener("offline", lost);
+      window.removeEventListener("online", found);
+    };
+  }, [seated]);
 
   useEffect(() => {
     if (!seated) return;
@@ -256,6 +325,7 @@ function useView(seated: boolean, watching: boolean, gone: () => void) {
       clearTimeout(timer);
       timer = setTimeout(ask, Math.min(60000, failures ? 4000 * 2 ** failures : wait));
     }
+    askNow.current = ask;
     ask();
     document.addEventListener("visibilitychange", ask);
     window.addEventListener("online", ask);
@@ -267,5 +337,9 @@ function useView(seated: boolean, watching: boolean, gone: () => void) {
     };
   }, [seated, wait, gone]);
 
-  return { view, showView, online };
+  const retry = useCallback(() => {
+    if (askNow.current) askNow.current();
+    else setOnline(navigator.onLine);
+  }, []);
+  return { view, showView, online, retry };
 }

@@ -6,6 +6,7 @@ import {
   type Cafe,
   type LineInput,
 } from "@/lib/menu";
+import type { OrderView } from "@/lib/visit";
 
 /** `key` names this exact order, so sending it twice still makes one order. */
 export type Cart = { key: string; savedAt: number; lines: LineInput[] };
@@ -95,6 +96,27 @@ export function cartStore(token: string) {
     },
     clear: () => save([]),
   };
+}
+
+/**
+ * An earlier order as a new one, with today's menu. Options are found by name,
+ * the way the guest knows them. What can't be made the same way is left out.
+ */
+export function sameAgain(cafe: Cafe, { lines }: Pick<OrderView, "lines">) {
+  const items = cafe.categories.flatMap((category) => category.items);
+  const again: LineInput[] = [];
+  const missing: string[] = [];
+  for (const { itemId, name, options, note, quantity } of lines) {
+    const item = items.find(({ id }) => id === itemId);
+    const chosen = item?.groups
+      .flatMap((group) => group.options)
+      .filter((option) => options.includes(option.name))
+      .map(({ id }) => id);
+    const priced = item && chosen?.length === options.length ? priceItem(item, chosen) : null;
+    if (priced) again.push({ itemId: item!.id, optionIds: chosen!, note, quantity });
+    else missing.push(name);
+  }
+  return { lines: again, missing };
 }
 
 /** The cart with today's names and prices. A line that can't be made has no price. */
