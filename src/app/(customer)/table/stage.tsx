@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { billUnits, STAGE, type OrderLine, type OrderView } from "@/lib/visit";
+import { billUnits, STAGE, type BillUnit, type OrderLine, type OrderView } from "@/lib/visit";
 import { Face, Stone } from "./parts";
 import { useTable } from "./provider";
 import { apart, isCompact, layPlates, MAX_PLATES, pickRim, seat } from "./table";
@@ -18,7 +18,7 @@ type Plate = {
   glaze?: number;
   itemId?: string;
   lifted?: boolean;
-  whose?: "mine" | "free" | "taken";
+  whose?: BillUnit["whose"];
   pick?: () => void;
 };
 
@@ -29,12 +29,13 @@ type Plate = {
  * so it is hidden from screen readers and skipped by the keyboard.
  */
 export function Stage() {
-  const { screen, dishes, chosen, choose, landing, landed, base } = useTable();
+  const { screen, dishes, chosen, choose, openDish, landing, landed, base } = useTable();
   const router = useRouter();
   const [rim] = useState(() => pickRim(dishes));
   const plates = usePlates();
   const spots = layPlates(plates.length, screen);
   const swipe = useRef<number | null>(null);
+  const swiped = useRef(0);
   const turned = useRef(0);
 
   // Pictures load as dishes come round, and stay once they have. The ones next
@@ -79,7 +80,10 @@ export function Stage() {
       onPointerUp={(event) => {
         if (swipe.current === null || screen !== "menu" || !dishes.length) return;
         const across = event.clientX - swipe.current;
-        if (isCompact() && Math.abs(across) > 36) turn(across < 0 ? 1 : -1);
+        if (isCompact() && Math.abs(across) > 36) {
+          turn(across < 0 ? 1 : -1);
+          swiped.current = event.timeStamp;
+        }
         swipe.current = null;
       }}
     >
@@ -92,9 +96,12 @@ export function Stage() {
             className="dish"
             data-front={screen === "menu" && !steps}
             style={seat(screen, rim.indexOf(index), index, steps) as CSSProperties}
-            onClick={() => {
+            onClick={(event) => {
+              // The tap that ends a swipe only turned the table.
+              if (event.timeStamp - swiped.current < 300) return;
+              if (screen === "menu") return openDish(dish.id);
               choose(dish.id);
-              if (screen === "welcome") router.push(`${base}/menu`);
+              router.push(`${base}/menu`);
             }}
           >
             {loaded[dish.id] && (
@@ -169,7 +176,10 @@ function usePlates(): Plate[] {
           ...(splitting && {
             whose,
             glaze: whose === "mine" ? 1 : 0,
-            pick: whose === "taken" ? undefined : () => editBill({ picked: togglePick(units, key) }),
+            pick:
+              whose === "taken" || whose === "paid"
+                ? undefined
+                : () => editBill({ picked: togglePick(units, key) }),
           }),
         }));
       }

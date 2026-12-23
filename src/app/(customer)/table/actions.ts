@@ -8,6 +8,7 @@ import {
   requestBill,
   type OrderProblem,
 } from "@/lib/guest";
+import { isAllowed } from "@/lib/limits";
 import { proveByCode, proveByPlace, type Presence } from "@/lib/seat";
 import type { TableView } from "@/lib/visit";
 import { mySeat } from "./seat-cookie";
@@ -17,9 +18,10 @@ import { mySeat } from "./seat-cookie";
 
 export async function placeOrder(
   input: unknown,
-): Promise<{ orderId: string; view: TableView } | { problem: OrderProblem | "gone" }> {
+): Promise<{ orderId: string; view: TableView } | { problem: OrderProblem | "gone" | "wait" }> {
   const seat = await mySeat();
   if (!seat) return { problem: "gone" };
+  if (!(await isAllowed("order", seat.id))) return { problem: "wait" };
   const result = await createOrder(seat, input);
   if ("problem" in result) {
     // The guest saw an older menu, so make sure the next one is fresh.
@@ -32,7 +34,7 @@ export async function placeOrder(
 export async function askForBill(input: unknown) {
   const seat = await mySeat();
   if (!seat) return { result: "gone" as const, view: null };
-  const result = await requestBill(seat, input);
+  const result = (await isAllowed("bill", seat.id)) ? await requestBill(seat, input) : "wait";
   return { result, view: await readTable(seat) };
 }
 
@@ -42,6 +44,7 @@ export async function proveHere(
 ): Promise<{ result: Presence | "gone"; view: TableView | null }> {
   const seat = await mySeat();
   if (!seat) return { result: "gone", view: null };
+  if (!(await isAllowed("prove", seat.id))) return { result: "wait", view: null };
   const result = await (how === "place" ? proveByPlace : proveByCode)(seat, proof);
   if (result !== "here") return { result, view: null };
   // Joined just now, which `seat` does not know yet.
