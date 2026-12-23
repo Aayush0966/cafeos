@@ -2,7 +2,7 @@
 // looks everything up inside that person's café, whatever the browser asked for.
 import { createHash, randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
-import { isAllowed } from "./limits";
+import { giveBack, isAllowed } from "./limits";
 import { hashPassword, isPassword, MAX_PASSWORD, MIN_PASSWORD } from "./password";
 import { prisma } from "./prisma";
 import { may, type Role, type Task } from "./roles";
@@ -101,7 +101,11 @@ export async function signIn(
   const right = await isPassword(password.slice(0, MAX_PASSWORD), user?.passwordHash);
   const membership = user?.memberships[0];
   // One answer for every kind of wrong, so it can't be used to find accounts.
-  if (!right || !membership) return { problem: "wrong" };
+  if (!email || !right || !membership) return { problem: "wrong" };
+  // Only wrong passwords count. A busy counter signs in and out all day.
+  await giveBack("signInFrom", address);
+  await giveBack("signInAs", `${email} ${address}`);
+  await giveBack("signInTo", email);
   const key = newKey();
   await prisma.staffSession.create({
     data: {

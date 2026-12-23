@@ -63,6 +63,18 @@ test("guessing a password is stopped, without locking the person out", async () 
   assert.ok(await enter(email, PASSWORD), "from somewhere else it still works");
 });
 
+test("signing in often is no reason to be stopped", async () => {
+  const cafe = await openCafe();
+  const { email } = await cafe.staff("CASHIER");
+  const till = randomUUID();
+  for (let i = 0; i < 10; i++) assert.ok("key" in (await signIn({ email, password: PASSWORD }, till)));
+  // And it doesn't hand anyone more guesses.
+  const tries = [];
+  for (let i = 0; i < 9; i++) tries.push(await signIn({ email, password: `guess ${i}` }, till));
+  assert.deepEqual(tries.at(-2), { problem: "wrong" });
+  assert.deepEqual(tries.at(-1), { problem: "wait" });
+});
+
 test("someone new chooses a password before anything else", async () => {
   const cafe = await openCafe();
   const owner = await cafe.staff("OWNER");

@@ -47,6 +47,13 @@ export async function isAllowed(what: Limited, who: string, now = Date.now()) {
   return count <= times;
 }
 
+/** Takes a try back, for something that turned out to be fine. */
+export const giveBack = (what: Limited, who: string) =>
+  prisma.rateLimit.updateMany({
+    where: { key: keyFor(what, who), count: { gt: 0 } },
+    data: { count: { decrement: 1 } },
+  });
+
 const polls = new Map<string, { count: number; resetsAt: number }>();
 /**
  * Phones and boards ask for changes every few seconds. Writing each time down
