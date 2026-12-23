@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   defaultOptions,
   describe,
+  dishImage,
   evenShare,
   money,
   priceItem,
@@ -78,4 +79,11 @@ test("amounts and options read naturally", () => {
   assert.equal(money(12345600), "Rs\u00a01,23,456");
   assert.equal(money(45550), "Rs\u00a0455.50");
   assert.equal(describe(["Large", "Oat milk"]), "Large, oat milk");
+});
+
+test("sample dishes get their photo even when the row has none", () => {
+  assert.equal(dishImage("Cappuccino", null), "/dishes/cappuccino.webp");
+  assert.equal(dishImage("Ginger, lemon, honey", "/landing/latte.webp"), "/dishes/ginger-lemon-honey.webp");
+  assert.equal(dishImage("Chicken momo", "/uploads/mine.jpg"), "/uploads/mine.jpg");
+  assert.equal(dishImage("Something else", null), null);
 });

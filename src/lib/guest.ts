@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { cacheLife, cacheTag } from "next/cache";
 import {
   describe,
+  dishImage,
   evenShare,
   MAX_LINES,
   MAX_NOTE,
@@ -36,7 +37,7 @@ function toItem(
     id: row.id,
     name: row.name,
     description: row.description,
-    image: row.imageUrl,
+    image: dishImage(row.name, row.imageUrl),
     price: row.pricePaisa,
     isAvailable: row.isAvailable,
     groups: row.modifiers.map(({ group }) => ({
@@ -194,7 +195,7 @@ async function describeVisit(
       lines: order.items.map((item) => ({
         id: item.id,
         name: item.nameSnapshot,
-        image: item.menuItem?.imageUrl ?? null,
+        image: dishImage(item.nameSnapshot, item.menuItem?.imageUrl ?? null),
         detail: [
           describe(item.options.map((option) => option.nameSnapshot)),
           item.note,
