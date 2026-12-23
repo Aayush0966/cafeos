@@ -5,6 +5,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import qrcode from "qrcode-generator";
+import { databaseUrl } from "../src/lib/database.ts";
+import { firstPassword, hashPassword } from "../src/lib/password.ts";
 import { CODE_TURN, counterCode } from "../src/lib/presence.ts";
 
 const HELP = `Usage: pnpm cafe <command> [--cafe name-in-its-menu-link]
@@ -13,7 +15,8 @@ const HELP = `Usage: pnpm cafe <command> [--cafe name-in-its-menu-link]
   code                          Show the counter code guests can use right now
   place 27.6781,85.3102 [150]   Set where the café is, and how many metres count as inside
   place off                     Forget the place, so every guest needs the counter code
-  renew 4                       Give a table a new QR code; the old one stops working`;
+  renew 4                       Give a table a new QR code; the old one stops working
+  owner you@mail.com "Your name"  Let someone run the café from the staff screens`;
 
 const args = process.argv.slice(2);
 const flag = args.indexOf("--cafe");
@@ -24,10 +27,10 @@ const stop = (message: string): never => {
   console.error(message);
   process.exit(1);
 };
-if (!["cards", "code", "place", "renew"].includes(command)) stop(HELP);
+if (!["cards", "code", "place", "renew", "owner"].includes(command)) stop(HELP);
 
 const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+  adapter: new PrismaPg({ connectionString: databaseUrl() }),
 });
 const cafe = await prisma.restaurant.findUnique({
   where: { slug },
@@ -109,5 +112,36 @@ if (command === "renew") {
     prisma.seat.deleteMany({ where: { tableId: table!.id } }),
   ]);
   console.log(`Table ${table!.number} has a new code. Print its card again with \`pnpm cafe cards\`.`);
+}
+
+if (command === "owner") {
+  // The first person on the team. They add everyone else at /team.
+  const email = (value ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !extra)
+    stop('Write their email and name, like: pnpm cafe owner you@mail.com "Your name"');
+  const password = firstPassword();
+  const known = await prisma.user.findUnique({ where: { email }, include: { memberships: true } });
+  if (known?.memberships.some((other) => other.restaurantId !== id))
+    stop(`${email} already works at another café, so their password stays theirs. Add them at /team.`);
+  const fresh = { name: extra, passwordHash: await hashPassword(password), mustChoose: true };
+  const user = await prisma.user.upsert({
+    where: { email },
+    create: { email, ...fresh },
+    update: fresh,
+  });
+  await prisma.$transaction([
+    prisma.staffSession.deleteMany({ where: { membership: { userId: user.id } } }),
+    prisma.membership.upsert({
+      where: { userId_restaurantId: { userId: user.id, restaurantId: id } },
+      create: { userId: user.id, restaurantId: id, role: "OWNER" },
+      update: { role: "OWNER" },
+    }),
+  ]);
+  console.log(`${extra} is an owner of ${name}. They sign in at /staff with:
+
+  ${email}
+  ${password}
+
+and choose a password of their own the first time.`);
 }
 await prisma.$disconnect();

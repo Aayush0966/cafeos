@@ -32,6 +32,9 @@ enum BillSplit {
 
 enum PayMethod {
   CASH
+  ESEWA
+  KHALTI
+  /// CARD and QR are no longer offered. Old bill requests still have them.
   CARD
   QR
 }
@@ -64,6 +67,7 @@ model Restaurant {
   visits      Visit[]
   orders      Order[]
   seats       Seat[]
+  payments    Payment[]
 }
 
 model User {
@@ -71,20 +75,40 @@ model User {
   email        String       @unique
   name         String?
   passwordHash String?
+  /// Someone else made the password, so its owner has to choose a new one first.
+  mustChoose   Boolean      @default(false)
   createdAt    DateTime     @default(now())
   memberships  Membership[]
+  payments     Payment[]
+  closed       Visit[]
 }
 
 model Membership {
-  id           String     @id @default(cuid())
+  id           String         @id @default(cuid())
   userId       String
   restaurantId String
   role         Role
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  sessions     StaffSession[]
 
   @@unique([userId, restaurantId])
   @@index([restaurantId])
+}
+
+/// One device a member of staff is signed in on. Like a Seat, the device keeps a
+/// random key in a cookie and only a hash of it is stored. It hangs off the
+/// membership, so taking someone off the team signs them out everywhere.
+model StaffSession {
+  id           String     @id @default(cuid())
+  keyHash      String     @unique
+  membershipId String
+  createdAt    DateTime   @default(now())
+  expiresAt    DateTime
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@index([membershipId])
+  @@index([expiresAt])
 }
 
 model CafeTable {
@@ -146,6 +170,11 @@ model MenuItem {
   imageUrl     String?
   pricePaisa   Int
   isAvailable  Boolean            @default(true)
+  /// No meat, fish or egg. Only ever set by the café: guests rely on it.
+  isVeg        Boolean            @default(false)
+  isSpicy      Boolean            @default(false)
+  /// How long the kitchen needs when nothing else is waiting.
+  prepMinutes  Int                @default(8)
   sortOrder    Int                @default(0)
   restaurant   Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   category     MenuCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -206,10 +235,16 @@ model Visit {
   openedAt     DateTime      @default(now())
   lastOrderAt  DateTime      @default(now())
   closedAt     DateTime?
+  /// Who closed it. Null when the next guests' first order did.
+  closedById   String?
+  /// Why it was closed with money still owed.
+  closeNote    String?
+  closedBy     User?         @relation(fields: [closedById], references: [id], onDelete: SetNull)
   restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   table        CafeTable     @relation(fields: [tableId], references: [id], onDelete: Cascade)
   orders       Order[]
   billRequests BillRequest[]
+  payments     Payment[]
 
   @@index([restaurantId, closedAt])
   @@index([tableId, openedAt])
@@ -229,6 +264,8 @@ model Order {
   totalPaisa   Int         @default(0)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+  /// When the guest was told to expect it. The kitchen can move it.
+  readyBy      DateTime?
   acceptedAt   DateTime?
   preparingAt  DateTime?
   readyAt      DateTime?
@@ -273,21 +310,26 @@ model OrderItemOption {
   @@index([orderItemId])
 }
 
-/// A guest asking to pay. It is not a payment: staff take and record that.
+/// A guest asking to pay. It is not a payment: staff take and record that. A
+/// guest has one open request at a time; once it is paid, they can ask again.
 model BillRequest {
   id          String            @id @default(cuid())
   visitId     String
   guestKey    String
+  /// What the guest calls themselves, so the others can see whose share it is.
+  payerName   String?
   split       BillSplit
   people      Int               @default(1)
   method      PayMethod
   amountPaisa Int
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
+  paidAt      DateTime?
   visit       Visit             @relation(fields: [visitId], references: [id], onDelete: Cascade)
   items       BillRequestItem[]
+  payments    Payment[]
 
-  @@unique([visitId, guestKey])
+  @@index([visitId, guestKey])
 }
 
 model BillRequestItem {
@@ -299,4 +341,52 @@ model BillRequestItem {
 
   @@id([requestId, orderItemId])
   @@index([orderItemId])
+}
+
+/// The ledger. Rows are only ever added: a mistake is put right with a second
+/// row for the same amount below zero, which points at the one it undoes.
+model Payment {
+  id            String       @id @default(cuid())
+  restaurantId  String
+  visitId       String
+  requestId     String?
+  /// What it paid for. Null for an amount the cashier typed in.
+  split         BillSplit?
+  amountPaisa   Int
+  method        PayMethod
+  /// eSewa's or Khalti's own transaction code.
+  reference     String?
+  /// Café, method and code while the payment stands, so that one transfer can't
+  /// be shown at two tables. Cleared when it is undone.
+  referenceKey  String?      @unique
+  /// Cash handed over, before change.
+  tenderedPaisa Int?
+  payerName     String?
+  takenById     String?
+  /// Why it was undone.
+  note          String?
+  reversesId    String?      @unique
+  /// Made by the cashier's browser; a retry with the same key records nothing new.
+  clientKey     String       @unique
+  createdAt     DateTime     @default(now())
+  restaurant    Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  visit         Visit        @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  request       BillRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  takenBy       User?        @relation(fields: [takenById], references: [id], onDelete: SetNull)
+  reverses      Payment?     @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy    Payment?     @relation("Reversal")
+
+  @@index([restaurantId, createdAt])
+  @@index([visitId])
+  @@index([requestId])
+}
+
+/// How often something was tried lately. See src/lib/limits.ts.
+model RateLimit {
+  /// A keyed hash, so that no address is stored.
+  key      String   @id
+  count    Int
+  resetsAt DateTime
+
+  @@index([resetsAt])
 }
