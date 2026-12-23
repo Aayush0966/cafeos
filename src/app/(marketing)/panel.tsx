@@ -1,198 +1,136 @@
-import { useEffect, useRef } from "react";
-import { features, chapters, receipt, money, type Order } from "./demo";
+import Link from "next/link";
+import { useLayoutEffect, useRef } from "react";
+import { DEMO } from "./chapters";
+
+export const LINKS = [
+  "Product",
+  "Solutions",
+  "Pricing",
+  "Customers",
+  "Resources",
+];
+
+type Row = { name: string; more?: string } & (
+  | { chapter: number }
+  | { panel: string }
+);
+const VIEWS: [feature: string, team: string, chapter: number][] = [
+  ["Order from the table", "Guests", 1],
+  ["Kitchen display", "Kitchen", 3],
+  ["Bills and payments", "Cashiers", 4],
+  ["Inventory", "Stock", 5],
+  ["Analytics", "Owners", 6],
+];
+const PANELS: Record<string, { text?: string; rows?: Row[]; demo?: boolean }> =
+  {
+    Product: {
+      text: "Follow one order from the table to closing time.",
+      rows: VIEWS.map(([name, , chapter]) => ({ name, chapter })),
+    },
+    Solutions: {
+      text: "Pick the view for your part of the café.",
+      rows: VIEWS.map(([more, name, chapter]) => ({ name, more, chapter })),
+    },
+    Pricing: {
+      text: "CafeOS is still taking shape, so there are no plans or prices yet. You can try the demo café without signing up.",
+      demo: true,
+    },
+    Customers: {
+      text: "Kiln Coffee House is a made-up café in Jhamsikhel, Nepal. Follow a cappuccino through one morning there.",
+      rows: [
+        { name: "Meet the café", chapter: 7 },
+        { name: "Review the day’s sales", chapter: 6 },
+      ],
+      demo: true,
+    },
+    Resources: {
+      text: "Tap the plates to split the bill, move a ticket along in the kitchen, or sit at Table 4 and order. All prices are in Nepalese rupees.",
+      rows: [
+        { name: "Split a bill", chapter: 4 },
+        { name: "Move a ticket", chapter: 3 },
+      ],
+      demo: true,
+    },
+    "Get started": {
+      text: "Try the demo café as a guest. It uses sample data, so there’s no account to make and nothing to pay.",
+      demo: true,
+    },
+    Menu: { rows: LINKS.map((name) => ({ name, panel: name })), demo: true },
+  };
 
 type Props = {
   name: string;
   open: (name: string) => void;
   go: (chapter: number) => void;
-  order: Order;
-  update: (patch: Partial<Order>) => void;
-  reset: () => void;
 };
 
-const roles = [
-  "Guests",
-  "Kitchen staff",
-  "Cashiers",
-  "Stock managers",
-  "Owners",
-];
-
-export default function Panel({ name, open, go, order, update, reset }: Props) {
+/** The round panel behind the links at the top of the page. */
+export default function Panel({ name, open, go }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Before the panel leaves the page, so that closing it hands focus back.
+  useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
-    return () => element.close();
+    // The story behind stays where it is while the panel is open.
+    const hold = (event: WheelEvent | TouchEvent) => {
+      const zooming =
+        event.ctrlKey || ("touches" in event && event.touches.length > 1);
+      if (!zooming) event.preventDefault();
+    };
+    element.addEventListener("wheel", hold, { passive: false });
+    element.addEventListener("touchmove", hold, { passive: false });
+    return () => {
+      element.removeEventListener("wheel", hold);
+      element.removeEventListener("touchmove", hold);
+      element.close();
+    };
   }, []);
-  const { milk, sales } = receipt(order);
+  const { text, rows, demo } = PANELS[name];
   const close = () => open("");
-  const manager = () => open("Manager");
-  const title =
-    name === "Customers" || name === "Manager"
-      ? "Kiln Coffee House"
-      : name === "Resources"
-        ? "How to explore"
-        : name === "Get Started"
-          ? "Try CafeOS"
-          : name;
   return (
     <dialog
       ref={dialog}
       aria-labelledby="panel-title"
       onCancel={close}
       onClick={(event) => {
-        if (event.target !== event.currentTarget) return;
-        const { left, right, top, bottom } =
-          event.currentTarget.getBoundingClientRect();
-        if (
-          event.clientX < left ||
-          event.clientX > right ||
-          event.clientY < top ||
-          event.clientY > bottom
-        )
-          close();
+        // Anywhere outside the round closes it.
+        if (!(event.target as Element).closest(".disc, .say")) close();
       }}
     >
-      <button className="exit" aria-label="Close" onClick={close}>
-        ×
-      </button>
-      <div className="label">CafeOS</div>
-      <h2 id="panel-title">{title}</h2>
-      {(name === "Product" || name === "Solutions") && (
-        <>
-          <p>
-            {name === "Product"
-              ? "Explore one order from the table to closing time."
-              : "Choose a view for your team."}
-          </p>
-          {features.map((feature, i) => (
-            <button className="choice" key={feature} onClick={() => go(i + 1)}>
-              {name === "Product"
-                ? feature
-                : roles[i] + " · " + chapters[i + 1]}{" "}
-              →
+      <div className="fit">
+        <div className="landing-stage">
+          <div className="disc" />
+          <div className="say">
+            <button className="shut" aria-label="Close" onClick={close}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 5l14 14M19 5 5 19" />
+              </svg>
             </button>
-          ))}
-        </>
-      )}
-      {name === "Pricing" && (
-        <>
-          <p>
-            CafeOS is in the concept stage. Plans and pricing have not been
-            announced. You can try the sample café without a subscription.
-          </p>
-          <button className="pill" onClick={() => go(1)}>
-            Explore Table 04 →
-          </button>
-        </>
-      )}
-      {name === "Customers" && (
-        <>
-          <p>
-            A fictional café in Jhamsikhel, Nepal. Follow a cappuccino through
-            one morning, then review the day from the owner’s desk.
-          </p>
-          <button className="choice" onClick={() => go(1)}>
-            Follow the order →
-          </button>
-        </>
-      )}
-      {name === "Resources" && (
-        <p>
-          Scroll either way or jump to a section. Change the milk and pastry on
-          Table 04 to see the ticket, bill and report update. All prices are in
-          Nepalese rupees.
-        </p>
-      )}
-      {name === "Get Started" && (
-        <>
-          <p>
-            Explore the sample café as a guest or manager. This product preview
-            uses sample data and does not create an account or process payments.
-          </p>
-          <button className="pill" onClick={() => go(1)}>
-            Order at Table 04 →
-          </button>
-        </>
-      )}
-      {["Customers", "Resources", "Get Started"].includes(name) && (
-        <button className="choice" onClick={manager}>
-          Open manager view →
-        </button>
-      )}
-      {name === "Resources" && (
-        <button className="choice" onClick={reset}>
-          Reset sample order →
-        </button>
-      )}
-      {name === "Manager" && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            update({
-              soldOut: form.get("pastry") === "sold",
-              service: String(form.get("service")),
-            });
-            close();
-          }}
-        >
-          <p>Manager view · Jhamsikhel</p>
-          <div className="splitline">
-            <b>Today’s sales</b>
-            <strong>{money(sales)}</strong>
+            <h2 id="panel-title">{name}</h2>
+            {text && <p className="intro soft">{text}</p>}
+            {rows && (
+              <div className="links">
+                {rows.map((row) => (
+                  <button
+                    key={row.name}
+                    onClick={() =>
+                      "panel" in row ? open(row.panel) : go(row.chapter)
+                    }
+                  >
+                    {row.name}
+                    {row.more && <small>{row.more}</small>}
+                  </button>
+                ))}
+              </div>
+            )}
+            {demo && (
+              <Link className="next" href={DEMO}>
+                Explore demo
+              </Link>
+            )}
           </div>
-          <label>
-            Menu availability
-            <select
-              name="pastry"
-              defaultValue={order.soldOut ? "sold" : "available"}
-            >
-              <option value="available">Almond croissant · Available</option>
-              <option value="sold">Almond croissant · Sold out</option>
-            </select>
-          </label>
-          <label>
-            Table 04 · Current service
-            <select name="service" defaultValue={order.service}>
-              <option>Open</option>
-              <option>Reserved</option>
-              <option>Cleaning</option>
-            </select>
-          </label>
-          <small>
-            Sample changes apply to this visit only. Existing tickets stay open.
-          </small>
-          <button className="pill">Save changes →</button>
-        </form>
-      )}
-      {name === "Supplier draft" && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const quantity = Number(
-              new FormData(event.currentTarget).get("quantity"),
-            );
-            update({ drafts: { ...order.drafts, [milk]: quantity } });
-            close();
-          }}
-        >
-          <p>Kiln Coffee House · {milk} · 2.1 L remaining</p>
-          <label>
-            Quantity in litres
-            <input
-              type="number"
-              name="quantity"
-              defaultValue={order.drafts[milk] ?? 12}
-              required
-              min="1"
-              max="150"
-            />
-          </label>
-          <button className="pill">Save draft →</button>
-        </form>
-      )}
+        </div>
+      </div>
     </dialog>
   );
 }

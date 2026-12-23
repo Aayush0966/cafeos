@@ -1,507 +1,454 @@
-import { gsap } from "gsap";
+import type { Cup } from "./cup";
+import type { pose } from "./cup/journey";
+import { LAST, SALES, TABLE_PATH, money, salesAt } from "./sample";
 import { ease, sample } from "./timing";
-import type { buildCup } from "./cup";
-import { money, hourlySales } from "./demo";
 
-type Cup = ReturnType<typeof buildCup>;
-type Metrics = {
-  keys: number[][];
-  origin: number[];
-  lift: number;
-  jugSize: number;
-  width: number;
-  range: number;
-  k: number;
-  dy: number;
+const MIDDLE = [0, 0];
+/** Where the shelf's top edge rests in "Inside every cup", and how far below it starts. */
+const SHELF = { wide: [560, 420], tall: [268, 640] };
+/** When the phone layout is used. landing.css and the opening picture switch at the same point. */
+export const TALL_LAYOUT = "(max-width: 699px), (max-aspect-ratio: 19/20)";
+
+// The stone table behind everything: chapter, x, y, radius, on the same stage as
+// the cup. The dark chapters close it down to a round.
+const TABLE = {
+  wide: [
+    [2.34, 1088, 520, 2600],
+    [2.8, 1088, 520, 286],
+    [3.2, 1088, 520, 286],
+    [3.66, 404, 476, 2600],
+    [5.26, 404, 476, 2600],
+    [5.72, 420, 476, 306],
+    [6.22, 420, 476, 306],
+    [6.7, 900, 476, 2600],
+  ],
+  tall: [
+    [2.34, 178, 640, 1500],
+    [2.8, 178, 640, 128],
+    [3.2, 178, 640, 128],
+    [3.66, 195, 220, 1500],
+    [5.26, 195, 220, 1500],
+    [5.72, 195, 220, 144],
+    [6.22, 195, 220, 144],
+    [6.7, 195, 220, 1500],
+  ],
 };
-// Seconds the picture takes to catch up with the scrollbar.
-const GLIDE = 0.17;
+// Radii are mixed as logarithms, so the round opens and closes at an even pace.
+const ROUND = Object.fromEntries(
+  Object.entries(TABLE).map(([name, keys]) => [
+    name,
+    keys.map(([u, x, y, radius]) => [u, x, y, Math.log(radius)]),
+  ]),
+) as typeof TABLE;
+
+type Ride = {
+  from: number;
+  to: number;
+  start: number;
+  length: number;
+  /** Where the page was last put, to notice when the reader moves it instead. */
+  at: number;
+  then?: () => void;
+};
+
+/**
+ * Runs the page: turns the scroll position into a chapter number and lays out
+ * the table, the words and the live cup for it on every frame. `showStill` asks
+ * for the picture of a chapter's cup, or for none once the live one is drawing.
+ */
 export function mountTour(
   root: HTMLElement,
-  onStage: (status: number, paid: boolean) => void,
+  showStill: (chapter: number | null) => void,
 ) {
-  const get = (selector: string) => root.querySelector<HTMLElement>(selector)!;
-  const all = (selector: string) =>
-    Array.from(root.querySelectorAll<HTMLElement>(selector));
-  // Looked up once: these are styled on every frame of a scroll.
-  const art = get(".art"),
-    stage = get(".stage"),
-    hero = get(".hero"),
-    world = get(".world"),
-    still = get(".still"),
-    track = get("#track"),
-    backdrop = get(".stage-bg"),
-    dusk = get(".dusk"),
-    copy = get(".copy"),
-    chapterIndex = get(".features"),
-    rail = get(".rail"),
-    closing = get(".end"),
-    signature = get(".signature path"),
-    controls = get(".controls"),
-    device = get(".device"),
-    qr = get(".qr"),
-    board = get(".board"),
-    activeTicket = get(".active"),
-    guestList = get(".guests"),
-    paper = get(".paper"),
-    trail = get("#send"),
-    branches = [get("#branch"), get("#branch2")],
-    dial = get(".dial"),
-    timer = get("#timer"),
-    drinks = get("#drinks"),
-    sale = get("#sales");
+  const one = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  const all = (selector: string) => [
+    ...root.querySelectorAll<HTMLElement>(selector),
+  ];
+  const view = one(".view"),
+    track = one(".track"),
+    world = one(".world"),
+    safe = one(".fit"),
+    parts = one(".parts"),
+    total = one(".takings"),
+    dots = one(".dots");
   const scenes = all(".scene"),
-    headlines = scenes.map(
-      (scene) => scene.querySelector<HTMLElement>(".headline")!,
-    ),
-    leaders = all(".leaders span"),
-    bars = all(".bars i");
-  const progress = root.querySelector("progress")!;
-  const rays = root.querySelectorAll("line");
-  const listeners = new AbortController();
-  const { signal } = listeners;
-  let cup: Cup | undefined, playTween: gsap.core.Tween | undefined;
-  let flat = false,
-    compact = false,
-    nowP = 0,
+    sets = all(".set"),
+    steps = all(".stops li"),
+    hours = all(".dial .hour"),
+    dotList = all(".dots button"),
+    links = [...all(".bar button"), ...dotList];
+
+  const listeners = new AbortController(),
+    { signal } = listeners;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)"),
+    narrow = matchMedia(TALL_LAYOUT);
+  let size = { width: 0, height: 0, tall: false, k: 1, dx: 0, dy: 0 };
+  let marks: { link: HTMLElement; x: number; y: number }[] = [];
+  let u = 0,
     speed = 0,
-    lastTime = 0,
-    touched = false,
-    latest = -1,
-    frame = 0,
-    metrics: Metrics;
-  const stops = [0, 0.194, 0.353, 0.484, 0.664, 0.829, 1];
-  const labels = [
-    "First pour",
-    "Table 04 · Ordering",
-    "At the bar",
-    "At the counter",
-    "Stock updated",
-    "Daily overview",
-    "Day closed",
-  ];
-  const hours = ["07:42", "07:42", "07:44", "08:12", "08:12", "21:25", "21:30"];
-  // Each scene fades in, holds, then fades out over these scroll positions.
-  const bounds: [number, number, number, number][] = [
-    [0.074, 0.123, 0.231, 0.27],
-    [0.251, 0.293, 0.38, 0.414],
-    [0.399, 0.441, 0.516, 0.555],
-    [0.547, 0.594, 0.699, 0.739],
-    [0.73, 0.774, 0.855, 0.891],
-  ];
-  const smallView = matchMedia("(max-width:900px),(max-aspect-ratio:1/1)");
-  const reduced = matchMedia(
-    "(prefers-reduced-motion: reduce),(max-height:630px),(max-width:350px)",
-  );
-  function layout() {
-    compact = smallView.matches;
-    if (flat) return;
-    const w = hero.clientWidth,
-      h = hero.clientHeight;
-    const k = compact
-      ? Math.min(w / 390, (h - 125) / 680)
-      : Math.min(w / 1440, h / 900);
-    const dx = (w - (compact ? 390 : 1440) * k) / 2,
-      dy = (h - (compact ? 680 : 900) * k) / 2 + (compact ? 6 : 0);
-    stage.style.transform =
-      "translate(" + dx + "px," + dy + "px) scale(" + k + ")";
-    // Fractional sizes: rounding here would nudge the cup off its still.
-    const bounds = hero.getBoundingClientRect(),
-      box = art.getBoundingClientRect();
-    const ax = box.left - bounds.left,
-      ay = box.top - bounds.top,
-      aw = box.width,
-      ah = box.height;
-    // landing.css places the still image of the cup with the same numbers.
-    const z = Math.min(aw * 0.078, ah * 0.14);
-    const start = [ax + aw * 0.59, ay + ah * 0.804 - z * 0.743, z, 5, 0, 0];
-    const finishScale = compact
-      ? Math.min(w * 0.245, h * 0.139)
-      : Math.min(w * 0.108, h * 0.192);
-    const finish = [
-      w * (compact ? 0.54 : 0.727),
-      h * (compact ? 0.81 : 0.79) - finishScale * 0.74,
-      finishScale,
-      13,
-      163,
-      -12,
-    ];
-    // Scroll progress, x, y, scale, camera elevation, cup yaw, camera orbit.
-    const poses = compact
-      ? [
-          [0.115, 222, 238, 67, 28, 26, 0],
-          [0.224, 222, 238, 68, 32, 28, 0],
-          [0.3, 188, 286, 74, 13, 0, 0],
-          [0.376, 188, 286, 74, 13, 0, 0],
-          [0.443, 188, 221, 65, 10, -27, 0],
-          [0.517, 188, 221, 65, 10, -27, 0],
-          [0.576, 153, 255, 52, 15, 3, 0],
-          [0.653, 153, 255, 42, 11, 14, 20],
-          [0.696, 153, 255, 42, 11, 14, 20],
-          [0.778, 195, 262, 57, 90, 70, 0],
-          [0.857, 195, 262, 57, 90, 70, 0],
-        ]
-      : [
-          [0.125, 724, 439, 155, 30, 31, 0],
-          [0.226, 724, 439, 162, 34, 33, 0],
-          [0.3, 1135, 517, 174, 14, -16, 0],
-          [0.377, 1135, 517, 174, 14, -16, 0],
-          [0.446, 383, 609, 165, 10, 8, 0],
-          [0.517, 383, 609, 165, 10, 8, 0],
-          [0.575, 301, 470, 158, 15, 10, 0],
-          [0.659, 301, 470, 119, 11, 25, 20],
-          [0.699, 301, 470, 119, 11, 25, 20],
-          [0.781, 372, 450, 159, 90, 74, 0],
-          [0.855, 372, 450, 159, 90, 74, 0],
-        ];
-    const keys = [
-      [0, ...start],
-      [0.022, ...start],
-      ...poses.map(([p, x, y, r, ...rest]) => [
-        p,
-        x * k + dx,
-        y * k + dy,
-        r * k,
-        ...rest,
-      ]),
-      [0.959, ...finish],
-      [1, ...finish],
-    ];
-    metrics = {
-      keys,
-      origin: [ax + aw * 0.6105, ay + ah * 0.381],
-      lift: compact ? 0.52 : 0.98,
-      jugSize: compact ? 0.76 : 1,
-      width: w,
-      range: track.offsetHeight - h,
-      k,
-      dy,
-    };
-    cup?.resize(w, h);
-    const paths = compact
-      ? [
-          "M315 625 C430 576 346 224 224 237 S15 312 145 481",
-          "M192 220 Q194 347 110 455 T190 648",
-          "M192 220 Q194 347 272 455 T190 648",
-        ]
-      : [
-          "M1190 695 C950 819 869 368 730 438 S386 377 483 527",
-          "M419 609 Q659 597 700 458 T911 419",
-          "M419 609 Q705 736 826 658 T1136 419",
-        ];
-    all(".route path").forEach((el, i) => el.setAttribute("d", paths[i]));
-    request();
-  }
-  function stop() {
-    if (playTween) playTween.kill();
-    playTween = undefined;
+    aimed = 0,
+    shown = -1,
+    last = 0,
+    still: number | null | undefined;
+  let ride: Ride | null = null;
+  let cup: Cup | undefined,
+    draw: typeof pose,
+    loading = false,
+    failed = false,
+    live = false,
+    lit = 0;
+  let look = MIDDLE,
+    pointer = MIDDLE;
+
+  const reach = () => track.offsetHeight - view.offsetHeight;
+  const goal = () => Math.min(1, Math.max(0, scrollY / (reach() || 1))) * LAST;
+
+  function picture(chapter: number | null) {
+    if (chapter === still) return;
+    still = chapter;
+    showStill(chapter);
   }
 
-  function go(i: number) {
-    stop();
-    touched = true;
-    if (flat) {
-      (i === 0 ? hero : i === 6 ? closing : scenes[i - 1]).scrollIntoView({
-        block: "start",
-      });
+  function layout() {
+    const width = view.clientWidth,
+      height = view.clientHeight,
+      room = safe.clientHeight;
+    // Next.js keeps the page hidden, with no size, after someone leaves it.
+    if (!width || !room) return;
+    const starting = !size.width;
+    const tall = narrow.matches,
+      [w, h] = tall ? [390, 720] : [1440, 850];
+    const k = Math.min(width / w, room / h);
+    size = {
+      width,
+      height,
+      tall,
+      k,
+      dx: (width - w * k) / 2,
+      dy: (room - h * k) / 2,
+    };
+    cup?.resize(width, height, sharpness[level]);
+    const box = view.getBoundingClientRect();
+    marks = links.map((link) => {
+      const { left, top, width, height } = link.getBoundingClientRect();
+      return {
+        link,
+        x: left + width / 2 - box.left,
+        y: top + height / 2 - box.top,
+      };
+    });
+    // Start where the browser left off, without a run-up from the top.
+    if (starting) u = calm.matches ? Math.round(goal()) : goal();
+    compose();
+    paint(performance.now());
+  }
+
+  /** Puts everything but the 3D scene where chapter `u` wants it. */
+  function compose() {
+    shown = u;
+    const { tall, k, dx, dy } = size;
+    scenes.forEach((scene, i) => {
+      const alpha =
+        (i ? ease(u, i - 0.36, i - 0.12) : 1) *
+        (i < LAST ? 1 - ease(u, i + 0.14, i + 0.34) : 1);
+      scene.style.opacity = String(alpha);
+      scene.style.visibility = alpha > 0.01 ? "visible" : "hidden";
+      scene.style.setProperty(
+        "--up",
+        (u < i ? 1 - alpha : alpha - 1) * 34 + "px",
+      );
+      scene.inert = alpha < 0.5;
+    });
+    for (const set of sets) {
+      const i = Number(set.dataset.set),
+        alpha =
+          (i ? ease(u, i - 0.38, i - 0.04) : 1) *
+          (i < LAST ? 1 - ease(u, i + 0.14, i + 0.4) : 1);
+      set.style.setProperty("--in", String(alpha));
+      set.style.visibility = alpha > 0.01 ? "visible" : "hidden";
+      set.inert = alpha < 0.5;
+    }
+    // The 3D card lies down exactly where the picture of the phone then appears.
+    root.style.setProperty("--lie", String(live ? ease(u, 0.8, 0.9) : 1));
+    parts.style.setProperty(
+      "--in",
+      String(ease(u, 4.88, 4.98) * (1 - ease(u, 5.12, 5.2))),
+    );
+
+    const [tx, ty, log] = sample(u, tall ? ROUND.tall : ROUND.wide);
+    const x = tx * k + dx,
+      y = ty * k + dy,
+      // Fully open it is larger still, to reach the corners of very wide screens.
+      radius = Math.exp(log) * k * (1 + ease(log, 7, 7.8));
+    view.style.setProperty("--cx", x + "px");
+    view.style.setProperty("--cy", y + "px");
+    view.style.setProperty("--r", radius + "px");
+    // Each link takes the colour that reads on what is behind it: stone or burgundy.
+    const [top, drop] = tall ? SHELF.tall : SHELF.wide;
+    const shelf =
+      (top + drop * (1 - ease(u, 4.62, 4.96) * (1 - ease(u, 5.14, 5.4)))) * k +
+      dy;
+    for (const mark of marks)
+      mark.link.classList.toggle(
+        "lit",
+        Math.hypot(mark.x - x, mark.y - y) > radius || mark.y > shelf,
+      );
+    dots.classList.toggle("above", u > 0.68 && u < 1.3);
+    const now = Math.round(u);
+    dotList.forEach((dot, i) => {
+      if (i === now) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+    });
+
+    // The order's progress keeps pace with the glaze on the cup.
+    const glaze = ease(u, 1.7, 2.42);
+    steps.forEach((step, i) => {
+      const from = [0, 0.02, 0.3, 0.97][i],
+        to = [0, 0.3, 0.97, 1][i];
+      step.classList.toggle("on", glaze >= from);
+      step.style.setProperty(
+        "--g",
+        String(i ? Math.min(1, Math.max(0, (glaze - from) / (to - from))) : 1),
+      );
+    });
+  }
+
+  // The day arrives from left to right: each hour's line grows as the sweep
+  // passes it while the total counts up, then a soft wave keeps crossing.
+  let day: number | null | undefined;
+  function drawHours(at: (x: number, hour: number) => [number, number]) {
+    hours.forEach((line, hour) => {
+      const x = (Math.sin(((hour * 15 + 7.5) * Math.PI) / 180) + 1) / 2;
+      const [grown, wave] = at(x, hour);
+      line.style.setProperty("--g", grown.toFixed(3));
+      line.style.setProperty("--w", wave.toFixed(3));
+    });
+  }
+  function count(amount: number) {
+    // While an hour is picked out, its own figure is on show.
+    if (!total.dataset.hour) total.textContent = money(amount);
+  }
+  function rush(now: number) {
+    if (u < 5.62 || u > 6.5) {
+      if (day === undefined) return;
+      day = undefined;
+      drawHours(() => [0, 0]);
+      count(SALES);
       return;
     }
-    const { range } = metrics;
-    const cursor = { y: scrollY },
-      target = stops[i] * range;
-    playTween = gsap.to(cursor, {
-      y: target,
-      duration: Math.min(
-        2.25,
-        0.65 + (Math.abs(target - cursor.y) / range) * 3,
-      ),
-      ease: "power2.inOut",
-      onUpdate: () => scrollTo(0, cursor.y),
-      onComplete: () => {
-        playTween = undefined;
-      },
+    if (calm.matches) {
+      if (day === null) return;
+      day = null;
+      drawHours(() => [1, 0]);
+      count(SALES);
+      return;
+    }
+    day ??= now;
+    const time = (now - day) / 1000 - 0.25;
+    const wave = time < 3.4 ? -1 : ((time - 3.4) % 4.6) / 2.6;
+    let sum = 0;
+    drawHours((x, hour) => {
+      const p = Math.min(1, Math.max(0, (time - x * 1.7) / 0.75));
+      const grown = 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2;
+      const away = (wave * 1.5 - 0.25 - x) / 0.15;
+      sum += salesAt(hour) * ease(p, 0, 0.8);
+      return [
+        p ? Math.max(0, grown) : 0,
+        wave < 0 ? 0 : Math.exp(-away * away),
+      ];
     });
+    if (time < 3) count(sum);
   }
-  function show(el: HTMLElement, alpha: number) {
-    el.style.opacity = String(alpha);
-    const enabled = alpha > 0.48;
-    el.style.visibility = alpha > 0 ? "visible" : "hidden";
-    el.inert = !enabled;
-  }
-  function band(p: number, a: number, b: number, c: number, d: number) {
-    return ease(p, a, b) - ease(p, c, d);
-  }
-  function graph(p: number) {
-    const f = ease(p, 0.743, 0.836);
-    rays.forEach((el, i) => {
-      el.setAttribute(
-        "y2",
-        String(-141 - 1.56 * hourlySales[i] * ease(f, i / 30, (i + 7) / 30)),
-      );
-      el.style.opacity = String(0.12 + 0.88 * ease(f, i / 30, (i + 5) / 30));
-    });
-    bars.forEach(
-      (el, i) =>
-        (el.style.transform = "scaleY(" + (hourlySales[i + 6] / 33) * f + ")"),
-    );
-  }
-  let priorChapter = -1;
 
-  function compose(p: number, pose: number[]) {
-    const day = band(p, 0.399, 0.446, 0.51, 0.558),
-      start = 1 - ease(p, 0.024, 0.082),
-      end = ease(p, 0.904, 0.96);
-    hero.classList.toggle("inDay", day > 0.52);
-    backdrop.style.setProperty("--day", String(day));
-    backdrop.style.setProperty("--spot", pose[0] - metrics.width / 2 + "px");
-    art.style.opacity = String(1 - ease(p, 0.035, 0.105));
-    dusk.style.opacity = String(ease(p, 0.87, 0.952));
-    show(copy, start);
-    show(chapterIndex, 1 - ease(p, 0.008, 0.048));
-    copy.style.translate = "0 " + (start - 1) * 24 + "px";
-    const out = ease(p, 0.009, 0.06);
-    rail.style.opacity = String(1 - out);
-    rail.style.translate = "0 " + out * 18 + "%";
-    show(closing, end);
-    signature.style.strokeDashoffset = String(1 - ease(p, 0.928, 0.989));
-    const chapter = [0.1, 0.26, 0.41, 0.55, 0.73, 0.88].filter(
-      (t) => p >= t,
-    ).length;
+  // On a slow device the cup is drawn a little less sharply, if that helps.
+  const sharpness = [2, 1.5, 1.2]
+    .map((most) => Math.min(most, devicePixelRatio || 1))
+    .filter((value, i, list) => value !== list[i - 1]);
+  let level = 0,
+    frames = 0,
+    spent = 0,
+    before = 0,
+    settled = false;
+  function judge(took: number) {
+    if (settled || took > 0.25) return;
+    frames++;
+    if (frames > 10) spent += took;
+    if (frames < 50) return;
+    const average = spent / 40;
+    frames = spent = 0;
+    if (before && average > before * 0.9) {
+      level--;
+      settled = true;
+    } else if (average > 0.022 && level < sharpness.length - 1) {
+      before = average;
+      level++;
+    } else {
+      before = 0;
+      return;
+    }
+    cup!.resize(size.width, size.height, sharpness[level]);
+  }
 
-    if (chapter !== priorChapter) {
-      priorChapter = chapter;
-      get("time").textContent = hours[chapter];
-      get(".clock span").textContent = labels[chapter];
-      all(".chapters button").forEach((b, i) => {
-        b.classList.toggle("on", i <= chapter);
-        if (i === chapter) b.setAttribute("aria-current", "step");
-        else b.removeAttribute("aria-current");
-      });
-    }
-    show(controls, ease(p, 0.026, 0.065));
-    progress.value = p;
-    scenes.forEach((el, i) => {
-      const a = band(p, ...bounds[i]);
-      show(el, a);
-      headlines[i].style.translate = "0 " + (1 - a) * 24 + "px";
-    });
-    device.style.transform =
-      "translateY(" + (1 - ease(p, 0.097, 0.158)) * 104 + "px)";
-    qr.style.setProperty("--scan", 10 + ease(p, 0.116, 0.172) * 65 + "%");
-    qr.style.setProperty(
-      "--lineAlpha",
-      String(band(p, 0.112, 0.121, 0.166, 0.178)),
-    );
-    board.style.transform =
-      "translateX(" + -70 * (1 - ease(p, 0.252, 0.302)) + "px)";
-    activeTicket.style.opacity = String(ease(p, 0.268, 0.304));
-    const split = !guestList.classList.contains("unsplit");
-    const separate = split ? ease(p, 0.43, 0.474) : 0;
-    all(".guest").forEach(
-      (el, i) => (el.style.translate = (i ? 1 : -1) * separate * 5 + "px 0"),
-    );
-    paper.style.clipPath =
-      "inset(0 0 " + 100 * (1 - ease(p, 0.405, 0.455)) + "% 0)";
-    trail.style.strokeDashoffset = String(1 - ease(p, 0.202, 0.306));
-    trail.style.opacity = String(band(p, 0.196, 0.22, 0.301, 0.329));
-    for (const line of branches) {
-      line.style.strokeDashoffset = String(1 - ease(p, 0.432, 0.5));
-      line.style.opacity = String(split ? band(p, 0.43, 0.451, 0.5, 0.519) : 0);
-    }
-    const explode = (t: number) =>
-      ease(p, t, t + 0.04) * (1 - ease(p, 0.7, 0.747));
-    const exp = explode(0.567),
-      oat = explode(0.585),
-      foam = explode(0.601),
-      bean = explode(0.617);
-    const top = 1.245 + 1.59 * exp + 0.28 * oat + 0.71 * foam;
-    const layerHeights = [
-      top + 0.91 * bean,
-      top,
-      1.153 + 1.59 * exp + 0.28 * oat,
-      1.085 + 1.59 * exp,
-    ];
-    leaders.forEach((el, i) => {
-      const line = explode([0.617, 0.601, 0.585, 0.567][i]);
-      el.style.opacity = String(line);
-      el.style.setProperty("--draw", String(line));
-      el.style.top =
-        (pose[1] -
-          metrics.dy -
-          (layerHeights[i] - 0.68 - 1.65 * exp) *
-            pose[2] *
-            Math.cos((pose[3] * Math.PI) / 180)) /
-          metrics.k -
-        (compact ? 8 : 11) +
-        "px";
-    });
-    dial.style.opacity = String(band(p, 0.751, 0.783, 0.85, 0.883));
-    graph(p);
-    timer.textContent =
-      "01:" + String(Math.round(42 * ease(p, 0.265, 0.361))).padStart(2, "0");
-    const f = ease(p, 0.754, 0.823);
-    sale.textContent = money(Number(sale.dataset.total) * f);
-    drinks.textContent = String(Math.round(214 * f));
-    setStage(p >= 0.398 ? 2 : p >= 0.361 ? 1 : 0, p > 0.504);
+  function paint(now: number) {
+    if (!cup) return;
+    cup.paint(draw(u, (now - lit) / 1000, size.tall, look), size);
   }
-  // React owns the demo state. Update it only when scrolling changes a status.
-  let ticket = 0,
-    paid = false;
-  function setStage(next: number, settled: boolean) {
-    if (next === ticket && paid === settled) return;
-    ticket = next;
-    paid = settled;
-    onStage(ticket, paid);
-  }
-  function request() {
-    if (!frame && !flat && !signal.aborted && !document.hidden)
-      frame = requestAnimationFrame(draw);
-  }
-  const target = () => Math.min(1, Math.max(0, scrollY / metrics.range));
-  // A critically damped spring: wheel notches arrive as steps, but the picture
-  // keeps its momentum between them and never overshoots. Returns true once
-  // it has caught up.
-  function follow(dt: number) {
-    const goal = target(),
-      omega = 2 / GLIDE,
-      x = omega * dt,
-      decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x),
-      gap = nowP - goal,
-      pull = (speed + omega * gap) * dt;
-    speed = (speed - omega * pull) * decay;
-    nowP = goal + (gap + pull) * decay;
-    if (Math.abs(nowP - goal) > 0.00002 || Math.abs(speed) > 0.0002)
-      return false;
-    nowP = goal;
-    speed = 0;
-    return true;
-  }
-  function draw(time: number) {
-    frame = 0;
-    if (flat || !metrics) return;
-    const settled = follow(
-      lastTime ? Math.min(0.05, (time - lastTime) / 1000) : 1 / 60,
-    );
-    const p = nowP,
-      pose = sample(p, metrics.keys);
-    if (p !== latest) {
-      compose(p, pose);
-      latest = p;
-    }
-    // Steam and the pours keep moving while the page is at rest.
-    const alive = !!cup && (p < 0.083 || (p > 0.246 && p < 0.402));
-    lastTime = settled && !alive ? 0 : time;
-    if (cup) {
-      try {
-        cup.paint(p, pose, metrics, time, band(p, 0.398, 0.445, 0.516, 0.555));
-      } catch {
-        staticMode();
-        return;
-      }
-      if (!root.classList.contains("has-cup")) {
-        // The still only lines up with the cup at the very top of the page.
-        if (p > 0.022) still.style.transition = "none";
-        root.classList.add("has-cup");
+
+  function step(now: number) {
+    frame = requestAnimationFrame(step);
+    const took = last ? (now - last) / 1000 : 1 / 60,
+      dt = Math.min(0.05, took);
+    last = now;
+    if (!size.width) return;
+    if (ride) {
+      const gone = (now - ride.start) / ride.length;
+      if (Math.abs(scrollY - ride.at) > 3) ride = null;
+      else {
+        const y = ride.from + (ride.to - ride.from) * ease(gone, 0, 1);
+        scrollTo({ top: y, behavior: "instant" });
+        ride.at = scrollY;
+        if (gone >= 1) {
+          const { then } = ride;
+          ride = null;
+          then?.();
+        }
       }
     }
-    if (!settled || alive) request();
-  }
-  function scrolled() {
-    if (flat || !metrics) return;
-    // Restoring the position after a reload is not a scroll to animate.
-    if (!touched) {
-      nowP = target();
+    // A damped follow: the picture glides after the scrollbar and never overshoots.
+    // A leap, such as the browser returning to an earlier place, is followed at once.
+    const target = goal(),
+      leap = Math.abs(target - aimed) > 1 && !ride;
+    aimed = target;
+    if (calm.matches) u = Math.round(target);
+    else if (leap) {
+      u = target;
       speed = 0;
+    } else {
+      const pull = 11,
+        x = pull * dt,
+        decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x),
+        gap = u - target,
+        push = (speed + pull * gap) * dt;
+      speed = (speed - pull * push) * decay;
+      u = target + (gap + push) * decay;
+      if (Math.abs(u - target) < 0.0002 && Math.abs(speed) < 0.001) {
+        u = target;
+        speed = 0;
+      }
     }
-    request();
+    if (u !== shown) compose();
+    rush(now);
+    if (!live) return picture(Math.round(u));
+    if (scrollY > reach() + size.height) return;
+    // Drawn on every frame, so the pour, the steam and the slow turns never stop.
+    judge(took);
+    look = look.map((v, i) => v + (pointer[i] - v) * Math.min(1, dt * 4));
+    paint(now);
   }
-  function release() {
-    stop();
-    cancelAnimationFrame(frame);
-    frame = 0;
-    lastTime = 0;
+
+  /** Brings in the live cup. With reduced motion, or without 3D, pictures of it stand in. */
+  async function light() {
+    world.hidden = calm.matches;
+    live = !!cup && !calm.matches;
+    shown = -1;
+    if (live) return picture(null);
+    if (calm.matches || loading || failed) return;
+    loading = true;
+    try {
+      const [{ buildCup }, journey] = await Promise.all([
+        import("./cup"),
+        import("./cup/journey"),
+      ]);
+      if (signal.aborted) return;
+      const built = await buildCup(
+        world,
+        new URL(TABLE_PATH, location.href).href,
+      );
+      if (signal.aborted) return built.dispose();
+      cup = built;
+      draw = journey.pose;
+      cup.canvas.addEventListener("webglcontextlost", lose, { signal });
+      cup.resize(size.width, size.height, sharpness[level]);
+      // The clock starts now, from the very moment the opening picture shows.
+      lit = performance.now();
+      paint(lit);
+      world.append(cup.canvas);
+    } catch {
+      failed = true;
+    }
+    loading = false;
+    if (cup) light();
+  }
+  function lose() {
+    failed = true;
     cup?.dispose();
     cup = undefined;
-    root.classList.remove("has-cup");
+    light();
   }
-  function staticMode() {
-    flat = true;
-    release();
-    root.classList.add("is-static");
-    hero.classList.remove("inDay");
-    for (const el of all(
-      ".art,.stage,.scene,.copy,.features,.end,.headline,.device,.qr,.board,.active,.paper,.dial,.guest,.rail,.still,.signature path,.controls",
-    )) {
-      el.style.cssText = "";
-      el.inert = false;
-    }
-    graph(1);
-    setStage(0, false);
-    sale.textContent = money(Number(sale.dataset.total));
-    drinks.textContent = "214";
+
+  function go(chapter: number, then?: () => void, length?: number) {
+    const from = scrollY,
+      to = (reach() * chapter) / LAST;
+    if (calm.matches) return scrollTo({ top: to, behavior: "instant" });
+    length ??= Math.min(3200, 900 + (Math.abs(to - from) / reach()) * 5200);
+    ride = { from, to, at: from, start: performance.now(), length, then };
   }
-  function refresh() {
-    latest = -1;
-    if (flat) sale.textContent = money(Number(sale.dataset.total));
-    else request();
+  /** Rides through every chapter, resting at each, until the reader takes over. */
+  function play() {
+    const next = (chapter: number) =>
+      go(
+        chapter,
+        () => {
+          if (chapter === LAST) return;
+          const y = scrollY;
+          ride = {
+            from: y,
+            to: y,
+            at: y,
+            start: performance.now(),
+            length: chapter === 6 ? 4200 : 2300,
+            then: () => next(chapter + 1),
+          };
+        },
+        2600,
+      );
+    next(1);
   }
-  function resize() {
-    latest = -1;
-    layout();
-  }
-  async function start() {
-    if (reduced.matches) {
-      staticMode();
-      return;
-    }
-    flat = false;
-    root.classList.remove("is-static");
-    priorChapter = -1;
-    resize();
-    scrolled();
-    try {
-      const { buildCup } = await import("./cup");
-      if (signal.aborted || flat || cup) return;
-      cup = buildCup(world);
-      cup.resize(hero.clientWidth, hero.clientHeight);
-      cup.canvas.addEventListener("webglcontextlost", staticMode, {
-        once: true,
-        signal,
-      });
-      request();
-    } catch {
-      if (!signal.aborted) staticMode();
-    }
-  }
-  for (const event of ["wheel", "touchstart", "keydown", "pointerdown"]) {
-    window.addEventListener(
-      event,
-      () => {
-        touched = true;
-        stop();
-      },
-      { passive: true, signal },
-    );
-  }
-  window.addEventListener("scroll", scrolled, { passive: true, signal });
-  window.addEventListener("resize", resize, { signal });
-  reduced.addEventListener("change", start, { signal });
-  document.addEventListener(
-    "visibilitychange",
-    () => {
-      lastTime = 0;
-      if (document.hidden) stop();
-      else request();
+
+  for (const name of ["wheel", "touchstart", "pointerdown", "keydown"])
+    addEventListener(name, () => (ride = null), { passive: true, signal });
+  addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.pointerType !== "mouse") return;
+      pointer = [
+        (event.clientX / innerWidth) * 2 - 1.4,
+        (event.clientY / innerHeight) * 2 - 1,
+      ];
     },
-    { signal },
+    { passive: true, signal },
   );
-  start();
+  calm.addEventListener("change", light, { signal });
+  const watch = new ResizeObserver(layout);
+  watch.observe(view);
+  watch.observe(safe);
+  document.fonts.ready.then(() => !signal.aborted && layout());
+
+  document.documentElement.classList.add("on-landing");
+  layout();
+  picture(Math.round(u));
+  light();
+  let frame = requestAnimationFrame(step);
+
   return {
-    go,
-    refresh,
+    go: (chapter: number) => go(chapter),
+    play,
     dispose() {
+      document.documentElement.classList.remove("on-landing");
+      cancelAnimationFrame(frame);
       listeners.abort();
-      release();
+      watch.disconnect();
+      cup?.dispose();
     },
   };
 }
