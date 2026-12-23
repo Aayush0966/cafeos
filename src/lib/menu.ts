@@ -42,6 +42,25 @@ export type LineInput = {
   quantity: number;
 };
 
+/**
+ * The sample café's dish photos live in public/dishes, named after the dish.
+ * A menu row seeded before those photos existed has no image (or one of the
+ * landing page's), so fall back to the dish's own photo by name. A café's own
+ * uploaded photo always wins.
+ */
+const DISH_PHOTOS = new Set([
+  "almond-croissant", "avocado-toast", "banana-bread", "cappuccino",
+  "chicken-momo", "cinnamon-roll", "coffee-lemonade", "espresso",
+  "flat-white", "ginger-lemon-honey", "gulmi-pour-over", "iced-americano",
+  "iced-latte", "ilam-first-flush", "masala-chiya", "mocha", "turkish-eggs",
+]);
+
+export function dishImage(name: string, image: string | null) {
+  if (image && !image.startsWith("/landing/")) return image;
+  const slug = name.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+  return DISH_PHOTOS.has(slug) ? `/dishes/${slug}.webp` : image;
+}
+
 export const MAX_QUANTITY = 20;
 export const MAX_LINES = 30;
 export const MAX_NOTE = 140;
