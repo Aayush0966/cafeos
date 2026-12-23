@@ -47,7 +47,6 @@ const menu: Record<string, Dish[]> = {
 };
 
 const slug = "kiln-coffee-house";
-const token = (table: number) => `kiln-table-${table}`;
 /** Pictures are named after the dish: "Ginger, lemon, honey" is ginger-lemon-honey. */
 const picture = (name: string) =>
   `/dishes/${name.toLowerCase().replace(/[^a-z]+/g, "-")}.webp`;
@@ -59,14 +58,8 @@ async function addCafe() {
         name: "Kiln Coffee House",
         slug,
         priceNote: "Tax and service are already included.",
-        // Real tables get a random token; these are readable so the demo has
-        // links that are easy to share.
-        tables: {
-          create: Array.from({ length: 8 }, (_, i) => ({
-            number: i + 1,
-            qrToken: token(i + 1),
-          })),
-        },
+        // Each table gets a random link of its own; see `pnpm cafe cards`.
+        tables: { create: Array.from({ length: 8 }, (_, i) => ({ number: i + 1 })) },
       },
     });
     const group = (name: string, minSelect: number, options: object[]) =>
@@ -150,7 +143,7 @@ try {
     await addCafe();
     console.log("Added Kiln Coffee House.");
   }
-  console.log(`Sit at table 4: http://localhost:3000/t/${token(4)}`);
+  console.log("For the tables' QR codes, run `pnpm cafe cards http://localhost:3000`.");
 } finally {
   await prisma.$disconnect();
 }

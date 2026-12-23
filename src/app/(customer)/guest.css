@@ -632,6 +632,31 @@ html:has(.guest) {
     padding-inline: 2.375rem;
   }
 }
+.here {
+  form {
+    display: flex;
+    gap: 0.75rem;
+    max-width: 26rem;
+  }
+  .field {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 3.75rem;
+    border-radius: 2rem;
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+  }
+  .do {
+    flex: none;
+  }
+  .problem {
+    margin-bottom: 1.25rem;
+  }
+  .quiet {
+    margin-top: 0.75rem;
+  }
+}
 .offline {
   margin-top: 1rem;
   color: var(--butter);
@@ -807,6 +832,11 @@ html:has(.guest) {
 }
 .review {
   padding: 0.5rem 0 1.875rem;
+}
+.scan-to-order {
+  margin: 0;
+  padding: 1rem 0 1.75rem;
+  color: var(--soft);
 }
 
 /* The order */
@@ -1092,6 +1122,10 @@ html:has(.guest) {
     .sign-table {
       order: 2;
       font-weight: 400;
+    }
+    .sign-name {
+      order: 0;
+      font-weight: 500;
     }
     a {
       margin: 0;

@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { MAX_QUANTITY, money } from "@/lib/menu";
-import { BackTo, Stepper } from "../parts";
+import { Here } from "../here";
+import { BackTo, Icon, Stepper } from "../parts";
 import { useTable } from "../provider";
 
 export function Order() {
-  const { base, cafe, cart, changeLine, lift, place, placing, problem } = useTable();
+  const { base, cafe, cart, changeLine, lift, place, placing, problem, proving, setProving } =
+    useTable();
   if (!cart.count)
     return (
       <main className="panel">
@@ -18,6 +20,22 @@ export function Order() {
             See the menu
           </Link>
         </div>
+      </main>
+    );
+  if (proving)
+    return (
+      <main className="panel">
+        <button className="back" onClick={() => setProving(false)}>
+          <Icon name="back" />
+          Back to your order
+        </button>
+        <Here
+          why="Orders only go through from inside the café."
+          done={() => {
+            setProving(false);
+            place();
+          }}
+        />
       </main>
     );
   return (
