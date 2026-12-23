@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
+import { readBoard } from "@/lib/kitchen";
+import { Screen } from "../screen";
+import { KitchenBoard } from "./board";
+
+export const metadata: Metadata = { title: "Kitchen" };
+
 export default function Page() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-start justify-center gap-3 px-6">
-      <h1 className="text-3xl font-semibold">Kitchen</h1>
-      <p className="text-zinc-500">Kitchen display system — placeholder, setup only.</p>
-    </main>
+    <Screen task="cook">{async (staff) => <KitchenBoard first={await readBoard(staff)} />}</Screen>
   );
 }
