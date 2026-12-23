@@ -6,7 +6,7 @@ import {
   isCounterCode,
   judge,
   metresBetween,
-} from "../src/lib/presence.ts";
+} from "../../src/lib/presence.ts";
 
 const cafe = { latitude: 27.6781, longitude: 85.3102, radiusMetres: 150 };
 /** A phone this many metres north of the café. */
