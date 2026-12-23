@@ -1,22 +1,22 @@
 import * as T from "three";
 
-// The drink's surface: espresso that milk blooms into, then a poured heart.
+// The drink's surface: espresso that milk blooms into, then the poured heart of
+// the cappuccino on the menu (`art`, a photo of it from straight above).
 // Coordinates are the cup's own radius, 0 at the centre and 1 at the wall.
-export function buildSurface() {
+export function buildSurface(art: T.Texture) {
   const uniforms = {
+    uArt: { value: art },
     uTime: { value: 0 },
     uLand: { value: new T.Vector2() },
     uRipple: { value: 0 },
     uWhite: { value: 0 },
     uBloom: { value: 0 },
     uHeart: { value: 0 },
-    uKeep: { value: 1 },
-    uYaw: { value: 0 },
     uEspresso: { value: new T.Color("#150906") },
-    uEdge: { value: new T.Color("#5e3820") },
-    uCrema: { value: new T.Color("#704a2f") },
-    uCremaLight: { value: new T.Color("#8c6544") },
-    uMilk: { value: new T.Color("#f6e6cc") },
+    uEdge: { value: new T.Color("#6d3c17") },
+    uCrema: { value: new T.Color("#8d5a26") },
+    uCremaLight: { value: new T.Color("#ad7a3c") },
+    uMilk: { value: new T.Color("#fbf0dc") },
   };
   const material = new T.MeshStandardMaterial({ roughness: 0.2 });
   material.onBeforeCompile = (shader) => {
@@ -32,8 +32,9 @@ export function buildSurface() {
         "#include <common>",
         `#include <common>
         varying vec2 vDisc;
-        uniform float uTime, uRipple, uWhite, uBloom, uHeart, uKeep, uYaw;
+        uniform float uTime, uRipple, uWhite, uBloom, uHeart;
         uniform vec2 uLand;
+        uniform sampler2D uArt;
         uniform vec3 uEspresso, uEdge, uCrema, uCremaLight, uMilk;
         float milkiness;
         float hash(vec2 p) {
@@ -56,20 +57,8 @@ export function buildSurface() {
           }
           return sum;
         }
-        float dot2(vec2 v) { return dot(v, v); }
-        // Signed distance to a heart with its tip at the origin.
-        float heart(vec2 p) {
-          p.x = abs(p.x);
-          if (p.y + p.x > 1.) return sqrt(dot2(p - vec2(.25, .75))) - .35355;
-          return sqrt(min(dot2(p - vec2(0, 1)), dot2(p - .5 * max(p.x + p.y, 0.))))
-            * sign(p.x - p.y);
-        }
-        // Disc coordinates turned to match the scene, so the pour stays put
-        // while the cup itself turns. The result is (x, z) in scene space.
-        vec2 scenePoint() {
-          float c = cos(uYaw), s = sin(uYaw);
-          return vec2(c * vDisc.x - s * vDisc.y, -s * vDisc.x - c * vDisc.y);
-        }`,
+        // Disc coordinates as (x, z) in the scene: the disc lies on its back.
+        vec2 scenePoint() { return vec2(vDisc.x, -vDisc.y); }`,
       )
       .replace(
         "#include <color_fragment>",
@@ -91,18 +80,13 @@ export function buildSurface() {
           float wisps = smoothstep(.47, .66, fold) * bloom * busy
             * smoothstep(1.05, .15, d) * .75;
           float landing = exp(-d * d * 34.) * uWhite;
-          vec2 k = vDisc;
-          float size = mix(.12, .98, uHeart);
-          k = (k + (fbm(vDisc * 5.) - .5) * .02) / size;
-          float shape = heart(vec2(k.x * .92, k.y + .56)) * size;
-          float poured = smoothstep(.014, -.014, shape) * smoothstep(0., .12, uHeart) * uKeep;
-          // Two fine crema lines folded into the heart as it is pulled through.
-          float upper = smoothstep(-.34, .22, vDisc.y / size);
-          float lines = smoothstep(.012, .002, abs(shape + .085 * size))
-            + .7 * smoothstep(.01, .002, abs(shape + .165 * size));
-          float veil = poured * (1. - .42 * lines * upper * smoothstep(.55, 1., uHeart));
-          milkiness = clamp(max(veil, wisps + landing), 0., 1.);
+          milkiness = clamp(wisps + landing, 0., 1.);
           vec3 tone = mix(mix(coffee, crema, bloom), uMilk, milkiness);
+          vec3 art = texture2D(uArt, vec2(.4985, .5055) + vDisc / .964 * .268).rgb;
+          art = mix(vec3(dot(art, vec3(.3, .59, .11))), art, .84) * vec3(.86, .86, .9);
+          float grow = smoothstep(0., .3, uHeart * 1.75 - length(vDisc - vec2(0., -.12))
+            + (drift.x - .5) * .5 * (1. - uHeart));
+          tone = mix(tone, art, grow);
           diffuseColor.rgb = tone * (.97 + .06 * noise(vDisc * 90.) * bloom);
         }`,
       )
