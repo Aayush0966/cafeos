@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",
@@ -15,8 +15,9 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "cafe": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prisma/cafe.mts",
-    "demo:kitchen": "node prisma/demo-kitchen.mts",
-    "test": "node --test",
+    "test": "node --import ./tests/resolve.mjs --test 'tests/unit/*.test.mts'",
+    "test:db": "node --import ./tests/resolve.mjs --test 'tests/db/*.test.mts'",
+    "test:e2e": "playwright test",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -30,6 +31,8 @@
     "three": "0.184.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
@@ -43,5 +46,8 @@
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   },
-  "packageManager": "pnpm@12.28.0"
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=22.18"
+  }
 }

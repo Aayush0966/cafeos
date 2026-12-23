@@ -24,6 +24,9 @@ export type Item = {
   image: string | null;
   price: number;
   isAvailable: boolean;
+  /** No meat, fish or egg. */
+  isVeg: boolean;
+  isSpicy: boolean;
   groups: OptionGroup[];
 };
 export type Category = { id: string; name: string; items: Item[] };
@@ -64,6 +67,8 @@ export function dishImage(name: string, image: string | null) {
 export const MAX_QUANTITY = 20;
 export const MAX_LINES = 30;
 export const MAX_NOTE = 140;
+/** What a guest calls themselves when they split the bill. */
+export const MAX_NAME = 30;
 
 /** All amounts are whole paisa. The space never breaks across lines. */
 export function money(paisa: number) {

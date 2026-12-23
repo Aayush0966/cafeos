@@ -8,7 +8,7 @@ import {
   money,
   priceItem,
   type Item,
-} from "../src/lib/menu.ts";
+} from "../../src/lib/menu.ts";
 
 const option = (id: string, price = 0, more = {}) => ({
   id,
@@ -26,6 +26,8 @@ const latte: Item = {
   image: null,
   price: 32000,
   isAvailable: true,
+  isVeg: true,
+  isSpicy: false,
   groups: [
     {
       id: "milk",

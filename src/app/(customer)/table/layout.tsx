@@ -5,6 +5,7 @@ import { Notice } from "../shell";
 import { Loading } from "./parts";
 import { TableProvider } from "./provider";
 import { mySeat } from "./seat-cookie";
+import { Waiting } from "./waiting";
 
 export const metadata: Metadata = {
   title: { default: "Order from your table", template: "%s, order from your table" },
@@ -13,7 +14,13 @@ export const metadata: Metadata = {
 
 export default function Layout({ children }: LayoutProps<"/table">) {
   return (
-    <Suspense fallback={<Loading label="Opening the menu" />}>
+    <Suspense
+      fallback={
+        <Suspense fallback={<Loading label="Opening your table" />}>
+          <Waiting />
+        </Suspense>
+      }
+    >
       <AtTable>{children}</AtTable>
     </Suspense>
   );

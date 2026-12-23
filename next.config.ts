@@ -3,15 +3,18 @@ import type { NextConfig } from "next";
 const dev = process.env.NODE_ENV !== "production";
 const analytics = "https://apogee.lowkeybuilds.dev";
 
-/** What a page may load and where it may send things. Next.js needs inline scripts on static pages. */
-const policy = [
+/**
+ * What a page may load and where it may send things. Next.js needs inline
+ * scripts on static pages. `also` is a site besides our own.
+ */
+const policy = (also = "") => [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${analytics}`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}${also}`,
   "style-src 'self' 'unsafe-inline'",
   // Cafés may host their own dish pictures.
   "img-src 'self' data: blob: https:",
   "font-src 'self'",
-  `connect-src 'self' ${analytics}${dev ? " ws:" : ""}`,
+  `connect-src 'self'${dev ? " ws:" : ""}${also}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -21,12 +24,14 @@ const policy = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Guests, staff and the landing page each have a root layout of their own.
+  experimental: { globalNotFound: true },
   poweredByHeader: false,
   headers: async () => [
     {
       source: "/:path*",
       headers: [
-        { key: "Content-Security-Policy", value: policy },
+        { key: "Content-Security-Policy", value: policy() },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -36,6 +41,12 @@ const nextConfig: NextConfig = {
         },
         { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
       ],
+    },
+    {
+      // Only the landing page counts its visitors. Everywhere else the browser
+      // refuses the counter, whatever ends up in the page.
+      source: "/",
+      headers: [{ key: "Content-Security-Policy", value: policy(` ${analytics}`) }],
     },
     {
       // A table's link is a secret: keep it out of caches and referrers.
