@@ -26,6 +26,23 @@ pnpm dev
 The scripts in `prisma/` run as TypeScript directly, which needs Node 22.18 or
 newer. On a hosted database, use `pnpm db:deploy` instead of `pnpm db:migrate`.
 
+## Landing page
+
+`src/app/(marketing)/` tells the story of one order in nine chapters, with a live
+3D scene that follows the scroll.
+
+- `tour.ts` turns the scroll position into a chapter number and lays the page out
+  for it. `landing.css` holds the two stages it is laid out on, wide and phone.
+- `cup/` is the 3D scene (three.js), loaded once the page is up. `journey.ts` there
+  says where everything is at any point in the story.
+- `public/landing/stills/` has a picture of the scene for each chapter, placed by
+  `stills.json`. The first shows until the 3D is ready, and all of them stand in for
+  it where motion is reduced or there is no WebGL. After changing the scene, render
+  them again from `cup/`, or the opening will jump when the live one takes over.
+- The QR code on the table card opens `/t/kiln-table-4` on whichever address the
+  site is served from. In the stills it is `cafeos-xi.vercel.app`.
+- The figures and the sample order are in `sample.ts`.
+
 ## Guest ordering
 
 Open http://localhost:3000/t/kiln-table-4 to sit at a sample table. The sample café
