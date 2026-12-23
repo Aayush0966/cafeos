@@ -1,10 +1,28 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+import "../globals.css";
+import "./staff.css";
 
-export const metadata: Metadata = { robots: { index: false } };
+const ysabeau = localFont({
+  src: "../../fonts/ysabeau.woff2",
+  weight: "300 600",
+  variable: "--ysabeau",
+});
 
-/** Closed to the public until these screens are built behind a staff sign-in. */
+export const metadata: Metadata = {
+  title: { default: "CafeOS for staff", template: "%s, CafeOS for staff" },
+  robots: { index: false },
+};
+export const viewport: Viewport = {
+  themeColor: "#370d18",
+  colorScheme: "dark",
+  viewportFit: "cover",
+};
+
 export default function Layout({ children }: { children: React.ReactNode }) {
-  if (process.env.NODE_ENV === "production") notFound();
-  return children;
+  return (
+    <html lang="en">
+      <body className={`staff ${ysabeau.variable}`}>{children}</body>
+    </html>
+  );
 }
