@@ -1,244 +1,142 @@
 "use client";
-import Image from "next/image";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { initialOrder, type Order } from "./demo";
-import Scenes from "./scenes";
-import Panel from "./panel";
-import { mountRain } from "./rain";
+import { useEffect, useRef, useState } from "react";
+import Chapters from "./chapters";
+import Panel, { LINKS } from "./panel";
+import { CHAPTERS, ORDER, type Way } from "./sample";
+import Sets from "./sets";
+import Still from "./still";
 import { mountTour } from "./tour";
 
-export default function Landing({ children }: { children: ReactNode }) {
+export default function Landing() {
   const root = useRef<HTMLDivElement>(null);
   const tour = useRef<ReturnType<typeof mountTour> | null>(null);
-  const [menu, setMenu] = useState(false);
+  const [still, setStill] = useState<number | null>(0);
   const [panel, setPanel] = useState("");
-  const [order, setOrder] = useState(initialOrder);
-  const [stage, setStage] = useState({ status: 0, paid: false });
+  const [way, setWay] = useState<Way>("By plate");
+  const [mine, setMine] = useState(["cappuccino", "almond-croissant"]);
+  const [hour, setHour] = useState<number | null>(null);
   useEffect(() => {
-    const controller = mountTour(root.current!, (status, paid) =>
-      setStage({ status, paid }),
-    );
+    const controller = mountTour(root.current!, setStill);
     tour.current = controller;
-    const stopRain = mountRain(
-      root.current!.querySelector<HTMLCanvasElement>(".rain")!,
-    );
-    function escape(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenu(false);
-    }
-    window.addEventListener("keydown", escape);
     return () => {
-      window.removeEventListener("keydown", escape);
       controller.dispose();
-      stopRain();
       tour.current = null;
     };
   }, []);
-  useEffect(() => tour.current?.refresh(), [order]);
-  function update(patch: Partial<Order>) {
-    setOrder((previous) => ({ ...previous, ...patch }));
-  }
-  function open(name: string) {
-    setMenu(false);
-    setPanel(name);
-  }
+
   function go(chapter: number) {
-    open("");
+    setPanel("");
     tour.current?.go(chapter);
   }
-  return (
-    <div className="cafe-landing" ref={root}>
-      <svg
-        width="0"
-        height="0"
-        style={{ position: "absolute", width: 0, height: 0 }}
-        aria-hidden="true"
-      >
-        <defs>
-          <symbol id="arrow" viewBox="0 0 24 24">
-            <path d="M4 12h16m-6-6 6 6-6 6" />
-          </symbol>
-        </defs>
-      </svg>
-      <div id="track">
-        <main className="hero">
-          <header>
-            <a
-              className="logo"
-              href="#"
-              onClick={(event) => {
-                event.preventDefault();
-                go(0);
-              }}
-              aria-label="CafeOS home"
-            >
-              <svg viewBox="0 0 32 28">
-                <path d="M2 16q5 4 8-6t9-3q3 6 8 2M5 21q6 4 9-3t6 0q3 8 7-1l3-5" />
-              </svg>
-              CafeOS
-            </a>
-            <nav id="links" className={menu ? "open" : ""}>
-              <button onClick={() => open("Product")}>Product</button>
-              <button onClick={() => open("Solutions")}>
-                Solutions{" "}
-                <svg viewBox="0 0 12 12">
-                  <path d="m2 4 4 4 4-4" />
-                </svg>
-              </button>
-              <button onClick={() => open("Pricing")}>Pricing</button>
-              <button onClick={() => open("Customers")}>Customers</button>
-              <button onClick={() => open("Resources")}>Resources</button>
-            </nav>
-            <button className="pill" onClick={() => open("Get Started")}>
-              Get Started{" "}
-              <svg>
-                <use href="#arrow" />
-              </svg>
-            </button>
-            <button
-              className="mobile"
-              aria-label="Menu"
-              aria-expanded={menu}
-              onClick={() => setMenu(!menu)}
-              aria-controls="links"
-            >
-              <svg viewBox="0 0 24 24">
-                <path d="M2 8h20M2 16h20" />
-              </svg>
-            </button>
-          </header>
-          {children}
-          <section className="copy">
-            <div className="label">Café &amp; Restaurant OS</div>
-            <h1>
-              <span>A smarter way</span>{" "}
-              <span>
-                to run your <em>café.</em>
-              </span>
-            </h1>
-            <p>
-              From table orders to the kitchen, payments to inventory —<br />{" "}
-              CafeOS brings your entire café in sync.
-            </p>
-            <div className="actions">
-              <button className="pill" onClick={() => go(1)}>
-                Explore Demo{" "}
-                <svg>
-                  <use href="#arrow" />
-                </svg>
-              </button>
-            </div>
-          </section>
-          <div className="features" aria-label="CafeOS features">
-            <button onClick={() => go(1)}>
-              <span>01</span>
-              Table ordering
-            </button>
-            <button onClick={() => go(2)}>
-              <span>02</span>
-              Kitchen display
-            </button>
-            <button onClick={() => go(3)}>
-              <span>03</span>
-              Payments
-            </button>
-            <button onClick={() => go(4)}>
-              <span>04</span>
-              Inventory
-            </button>
-            <button onClick={() => go(5)}>
-              <span>05</span>
-              Analytics
-            </button>
-          </div>
-          <Scenes
-            order={order}
-            update={update}
-            go={go}
-            open={open}
-            stage={stage}
-          />
-        </main>
-      </div>
-      <section id="kiln" aria-labelledby="kiln-title" tabIndex={-1}>
-        <div className="cafe-wrap">
-          <figure>
-            <Image
-              unoptimized
-              src="/landing/kiln.webp"
-              alt="Morning light over the pastry counter, a barista making coffee and two guests by the window."
-              width="1254"
-              height="1254"
-              loading="lazy"
-            />
-            <figcaption>
-              <span>Kiln Coffee House</span>
-              <span>Jhamsikhel, Nepal</span>
-            </figcaption>
-          </figure>
-          <div className="cafe-intro">
-            <div className="label">The demo café</div>
-            <h2 id="kiln-title">
-              Inside{" "}
-              <em>
-                Kiln
-                <br /> Coffee House.
-              </em>
-            </h2>
-            <p>
-              At the window, two friends share an almond croissant. Behind the
-              bar, someone’s steaming oat milk. See how the same order looks to
-              three people in our fictional café.
-            </p>
-            <div className="cafe-links">
-              <button onClick={() => go(1)}>
-                <span>Guest</span>
-                <b>Order at Table 04</b>
-                <svg aria-hidden="true">
-                  <use href="#arrow" />
-                </svg>
-              </button>
-              <button onClick={() => go(2)}>
-                <span>Barista</span>
-                <b>Check the kitchen ticket</b>
-                <svg aria-hidden="true">
-                  <use href="#arrow" />
-                </svg>
-              </button>
-              <button onClick={() => go(5)}>
-                <span>Owner</span>
-                <b>Review the day’s sales</b>
-                <svg aria-hidden="true">
-                  <use href="#arrow" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-      <footer>
-        <div>
-          <strong>CafeOS</strong>
-          <small>Café &amp; Restaurant OS　 /　 Product preview</small>
-        </div>
-        <button onClick={() => open("Product")}>Product</button>
-        <button onClick={() => open("Solutions")}>Solutions</button>
-        <button onClick={() => open("Resources")}>Resources</button>
-        <button onClick={() => go(0)}>Back to top ↑</button>
-      </footer>
+  /** Tapping a plate always pays by plate, starting again from the one tapped. */
+  function pay(id: string) {
+    setWay("By plate");
+    setMine(
+      way !== "By plate"
+        ? [id]
+        : mine.includes(id)
+          ? mine.filter((other) => other !== id)
+          : [...mine, id],
+    );
+  }
 
-      {panel && (
-        <Panel
-          name={panel}
-          open={open}
-          go={go}
-          order={order}
-          update={update}
-          reset={() => {
-            setOrder(initialOrder);
-            go(0);
-          }}
-        />
-      )}
+  return (
+    <div className="landing" ref={root}>
+      <main className="track">
+        <div className="view">
+          <div className="dim" />
+          <div className="tabletop" />
+          <div className="fit">
+            <div className="landing-stage">
+              <Sets
+                paid={way === "By plate" ? mine : ORDER.map(({ id }) => id)}
+                pay={pay}
+                hour={hour}
+                pickHour={setHour}
+              />
+            </div>
+          </div>
+          <div className="world" aria-hidden="true" />
+          <div className="fit">
+            <div className="landing-stage">
+              {still !== null && <Still chapter={still} />}
+              <header className="bar" data-covered={!!panel}>
+                <Logo go={go} />
+                <nav aria-label="Main" className="wide-only">
+                  {LINKS.map((name) => (
+                    <button key={name} onClick={() => setPanel(name)}>
+                      {name}
+                    </button>
+                  ))}
+                </nav>
+                <button
+                  className="begin wide-only"
+                  onClick={() => setPanel("Get started")}
+                >
+                  Get started
+                </button>
+                <button
+                  className="more tall-only"
+                  onClick={() => setPanel("Menu")}
+                >
+                  Menu
+                </button>
+              </header>
+              <Chapters
+                go={go}
+                play={() => tour.current?.play()}
+                way={way}
+                setWay={setWay}
+                mine={mine}
+                hour={hour}
+              />
+              <div
+                className="dots wide-only"
+                role="group"
+                aria-label="Chapters"
+              >
+                {CHAPTERS.map((name, i) => (
+                  <button key={name} aria-label={name} onClick={() => go(i)}>
+                    <i />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+      <footer>
+        <div className="edge" />
+        <div className="end-links">
+          <Logo go={go} />
+          {["Product", "Solutions", "Resources"].map((name) => (
+            <button key={name} onClick={() => setPanel(name)}>
+              {name}
+            </button>
+          ))}
+          <button onClick={() => go(0)}>Back to top</button>
+          <p className="soft">
+            Café and restaurant OS. This is a product preview and uses sample
+            data.
+          </p>
+        </div>
+      </footer>
+      {panel && <Panel name={panel} open={setPanel} go={go} />}
     </div>
+  );
+}
+
+function Logo({ go }: { go: (chapter: number) => void }) {
+  return (
+    <button
+      className="logo"
+      aria-label="CafeOS, back to the top"
+      onClick={() => go(0)}
+    >
+      <svg viewBox="0 0 32 28" aria-hidden="true">
+        <path d="M2 16q5 4 8-6t9-3q3 6 8 2M5 21q6 4 9-3t6 0q3 8 7-1l3-5" />
+      </svg>
+      CafeOS
+    </button>
   );
 }
