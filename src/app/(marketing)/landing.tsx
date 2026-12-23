@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Chapters from "./chapters";
 import Panel, { LINKS } from "./panel";
-import { CHAPTERS, ORDER, type Way } from "./sample";
+import { CHAPTERS, MENU_PATH, ORDER, type Way } from "./sample";
 import Sets from "./sets";
 import Still from "./still";
 import { mountTour } from "./tour";
@@ -69,12 +70,9 @@ export default function Landing() {
                     </button>
                   ))}
                 </nav>
-                <button
-                  className="begin wide-only"
-                  onClick={() => setPanel("Get started")}
-                >
-                  Get started
-                </button>
+                <Link className="begin wide-only" href={MENU_PATH}>
+                  See the menu
+                </Link>
                 <button
                   className="more tall-only"
                   onClick={() => setPanel("Menu")}
@@ -116,8 +114,8 @@ export default function Landing() {
           ))}
           <button onClick={() => go(0)}>Back to top</button>
           <p className="soft">
-            Café and restaurant OS. This is a product preview and uses sample
-            data.
+            Café and restaurant OS. The café and the figures on this page are
+            examples.
           </p>
         </div>
       </footer>

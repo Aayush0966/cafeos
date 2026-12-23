@@ -1,9 +1,16 @@
 import Link from "next/link";
 import { useState } from "react";
-import { ORDER, SALES, WAYS, clock, money, salesAt, type Way } from "./sample";
+import {
+  MENU_PATH,
+  ORDER,
+  SALES,
+  WAYS,
+  clock,
+  money,
+  salesAt,
+  type Way,
+} from "./sample";
 import { Dish } from "./sets";
-
-export const DEMO = "/menu";
 
 type Props = {
   go: (chapter: number) => void;
@@ -26,8 +33,8 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
             the bills, the stock and the day’s sales all follow along.
           </p>
           <div className="acts">
-            <Link className="go" href={DEMO}>
-              Explore demo
+            <Link className="go" href={MENU_PATH}>
+              See the menu
             </Link>
             <button className="how" onClick={play}>
               See how it works
@@ -37,7 +44,7 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
             </button>
           </div>
           <p className="scan wide-only">
-            Or scan the card with your phone. It opens Table 4.
+            Or scan the card with your phone to open it there.
           </p>
         </div>
       </section>
@@ -52,8 +59,8 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
             Scan the code, turn the table to the dish you want, choose the milk
             and send it. No app to install and no account.
           </p>
-          <Link className="under" href={DEMO}>
-            Try the menu
+          <Link className="under" href={MENU_PATH}>
+            Look through the menu
           </Link>
         </div>
       </section>
@@ -183,9 +190,7 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
               <dd>214 today</dd>
             </div>
           </dl>
-          <p className="soft wide-only extra">
-            Figures are from a sample day at our demo café.
-          </p>
+          <p className="soft wide-only extra">Figures are from a sample day.</p>
         </div>
       </section>
 
@@ -201,8 +206,8 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
             See one order the way three people do.
           </p>
           <div className="who">
-            <Link href={DEMO}>
-              <span>Guest</span>Order at Table 4
+            <Link href={MENU_PATH}>
+              <span>Guest</span>Look through the menu
               <Chevron />
             </Link>
             <button onClick={() => go(3)}>
@@ -221,10 +226,11 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
         <div className="sit">
           <h2>Take a seat</h2>
           <p className="intro">
-            Table 4 is free. Order something and see what your guests would see.
+            Look through Kiln’s menu the way a guest does. Orders open when they
+            scan the code on their table.
           </p>
-          <Link className="go" href={DEMO}>
-            Explore demo
+          <Link className="go" href={MENU_PATH}>
+            See the menu
           </Link>
         </div>
       </section>

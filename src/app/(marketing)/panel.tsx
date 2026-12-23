@@ -1,14 +1,8 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef } from "react";
-import { DEMO } from "./chapters";
+import { MENU_PATH } from "./sample";
 
-export const LINKS = [
-  "Product",
-  "Solutions",
-  "Pricing",
-  "Customers",
-  "Resources",
-];
+export const LINKS = ["Product", "Solutions", "Customers", "Resources"];
 
 type Row = { name: string; more?: string } & (
   | { chapter: number }
@@ -21,7 +15,7 @@ const VIEWS: [feature: string, team: string, chapter: number][] = [
   ["Inventory", "Stock", 5],
   ["Analytics", "Owners", 6],
 ];
-const PANELS: Record<string, { text?: string; rows?: Row[]; demo?: boolean }> =
+const PANELS: Record<string, { text?: string; rows?: Row[]; menu?: boolean }> =
   {
     Product: {
       text: "Follow one order from the table to closing time.",
@@ -31,31 +25,23 @@ const PANELS: Record<string, { text?: string; rows?: Row[]; demo?: boolean }> =
       text: "Pick the view for your part of the café.",
       rows: VIEWS.map(([more, name, chapter]) => ({ name, more, chapter })),
     },
-    Pricing: {
-      text: "CafeOS is still taking shape, so there are no plans or prices yet. You can try the demo café without signing up.",
-      demo: true,
-    },
     Customers: {
       text: "Kiln Coffee House is a made-up café in Jhamsikhel, Nepal. Follow a cappuccino through one morning there.",
       rows: [
         { name: "Meet the café", chapter: 7 },
         { name: "Review the day’s sales", chapter: 6 },
       ],
-      demo: true,
+      menu: true,
     },
     Resources: {
-      text: "Tap the plates to split the bill, move a ticket along in the kitchen, or sit at Table 4 and order. All prices are in Nepalese rupees.",
+      text: "Tap the plates to split the bill, move a ticket along in the kitchen, or look through the menu. All prices are in Nepalese rupees.",
       rows: [
         { name: "Split a bill", chapter: 4 },
         { name: "Move a ticket", chapter: 3 },
       ],
-      demo: true,
+      menu: true,
     },
-    "Get started": {
-      text: "Try the demo café as a guest. It uses sample data, so there’s no account to make and nothing to pay.",
-      demo: true,
-    },
-    Menu: { rows: LINKS.map((name) => ({ name, panel: name })), demo: true },
+    Menu: { rows: LINKS.map((name) => ({ name, panel: name })), menu: true },
   };
 
 type Props = {
@@ -85,7 +71,7 @@ export default function Panel({ name, open, go }: Props) {
       element.close();
     };
   }, []);
-  const { text, rows, demo } = PANELS[name];
+  const { text, rows, menu } = PANELS[name];
   const close = () => open("");
   return (
     <dialog
@@ -123,9 +109,9 @@ export default function Panel({ name, open, go }: Props) {
                 ))}
               </div>
             )}
-            {demo && (
-              <Link className="next" href={DEMO}>
-                Explore demo
+            {menu && (
+              <Link className="next" href={MENU_PATH}>
+                See the menu
               </Link>
             )}
           </div>

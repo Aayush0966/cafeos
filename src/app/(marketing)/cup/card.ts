@@ -81,7 +81,7 @@ function printed(link: string, font: string) {
           );
     context.fillStyle = "#f4e9e4";
     context.font = `500 74px ${font}`;
-    context.fillText("Scan to order", middle, 1840);
+    context.fillText("Scan for the menu", middle, 1840);
   });
 }
 

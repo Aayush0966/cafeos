@@ -51,6 +51,15 @@ export type VisitView = {
   askedByOthers: number;
 };
 
+/** What a phone at a table is told each time it asks. */
+export type TableView = {
+  /** "new" until it proves it is in the café, "over" once its bill is settled. */
+  seat: "new" | "here" | "over";
+  /** Someone has ordered here and not paid yet. */
+  open: boolean;
+  visit: VisitView | null;
+};
+
 export const STAGE: Record<Status, number> = {
   PLACED: 0,
   ACCEPTED: 1,

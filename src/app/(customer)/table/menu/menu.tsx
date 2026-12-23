@@ -23,7 +23,7 @@ import { useTable, type Dish } from "../provider";
 import { cornerTop, isCalm, isCompact } from "../table";
 
 export function Menu() {
-  const { cafe, base, dishes, chosen, choose, cart } = useTable();
+  const { cafe, base, dishes, chosen, choose, cart, seat } = useTable();
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const list = useRef<HTMLDivElement>(null);
@@ -135,7 +135,14 @@ export function Menu() {
               : !found.length && "Nothing on the menu matches that. Try one word, like “milk”."}
           </p>
         </div>
-        {cart.count > 0 && (
+        {(seat === "reading" || seat === "over") && (
+          <p className="foot scan-to-order">
+            {seat === "over"
+              ? "Your bill is settled. To order again, scan the code on your table."
+              : "Sitting in the café? Scan the code on your table to order."}
+          </p>
+        )}
+        {cart.count > 0 && seat !== "over" && (
           <div className="foot review">
             <Link className="do do-plain" href={`${base}/order`}>
               <span>Review order</span>
@@ -162,18 +169,26 @@ function matches(dish: Dish, words: string[]) {
 
 /** Whose table this is, written on the stone, and the way back to a live order. */
 function Sign() {
-  const { cafe, base, cart, visit } = useTable();
+  const { cafe, table, base, cart, visit } = useTable();
   const latest = visit?.orders[0];
   return (
     <header className="sign" style={{ "--top": cornerTop(cart.count) } as CSSProperties}>
-      <p className="sign-cafe">{cafe.name}</p>
-      <p className="sign-table">Table {cafe.table}</p>
+      {table ? (
+        <>
+          <p className="sign-cafe">{cafe.name}</p>
+          <p className="sign-table">Table {table.number}</p>
+        </>
+      ) : (
+        <p className="sign-table sign-name">{cafe.name}</p>
+      )}
       {latest ? (
         <Link href={`${base}/orders/${latest.id}`}>
           {ORDER_LINK[visit.settled ? "SERVED" : latest.status]}
         </Link>
-      ) : (
+      ) : table ? (
         !cart.count && <p className="sign-hint">What you add lands here.</p>
+      ) : (
+        <Link href="/">About CafeOS</Link>
       )}
     </header>
   );
@@ -222,7 +237,8 @@ function Choose({
   optionIds: string[];
   setOptionIds: (ids: string[]) => void;
 }) {
-  const { addToCart } = useTable();
+  const { addToCart, seat } = useTable();
+  const canOrder = seat === "new" || seat === "here";
   const [note, setNote] = useState<string | null>(null);
   const [added, setAdded] = useState(0);
   const priced = priceItem(dish, optionIds);
@@ -259,7 +275,7 @@ function Choose({
             onToggle={(option) => setOptionIds(toggle(optionIds, group, option))}
           />
         ))}
-        {dish.isAvailable && note === null && (
+        {canOrder && dish.isAvailable && note === null && (
           <button type="button" className="quiet" onClick={() => setNote("")}>
             Add a note
           </button>
@@ -276,19 +292,21 @@ function Choose({
           onChange={(event) => setNote(event.target.value)}
         />
       )}
-      <div className="add">
-        <button className="do" disabled={!priced}>
-          <span aria-live="polite">
-            {!dish.isAvailable
-              ? "Sold out"
-              : !priced
-                ? "Choose your options"
-                : added
-                  ? "On your table"
-                  : "Add to table"}
-          </span>
-        </button>
-      </div>
+      {canOrder && (
+        <div className="add">
+          <button className="do" disabled={!priced}>
+            <span aria-live="polite">
+              {!dish.isAvailable
+                ? "Sold out"
+                : !priced
+                  ? "Choose your options"
+                  : added
+                    ? "On your table"
+                    : "Add to table"}
+            </span>
+          </button>
+        </div>
+      )}
     </form>
   );
 }
