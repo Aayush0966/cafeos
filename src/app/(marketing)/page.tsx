@@ -12,7 +12,7 @@ const ysabeau = localFont({
 export const metadata: Metadata = {
   title: "CafeOS, your café on the table",
   description:
-    "Guests order from the table, and the kitchen, bills, stock and sales follow along. Take one order through the interactive CafeOS demo.",
+    "Guests order from the table, and the kitchen, bills, stock and sales follow along. Follow one order through a morning at the café.",
 };
 export const viewport: Viewport = {
   themeColor: "#d6cfc4",

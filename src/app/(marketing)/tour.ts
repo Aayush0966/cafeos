@@ -1,6 +1,6 @@
 import type { Cup } from "./cup";
 import type { pose } from "./cup/journey";
-import { LAST, SALES, TABLE_PATH, money, salesAt } from "./sample";
+import { LAST, MENU_PATH, SALES, money, salesAt } from "./sample";
 import { ease, sample } from "./timing";
 
 const MIDDLE = [0, 0];
@@ -362,7 +362,7 @@ export function mountTour(
       if (signal.aborted) return;
       const built = await buildCup(
         world,
-        new URL(TABLE_PATH, location.href).href,
+        new URL(MENU_PATH, location.href).href,
       );
       if (signal.aborted) return built.dispose();
       cup = built;

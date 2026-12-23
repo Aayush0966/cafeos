@@ -1,5 +1,5 @@
-// Server side of guest ordering. Every query starts from a table's QR token,
-// and everything else is looked up inside that table's restaurant.
+// Server side of guest ordering. Every query starts from a guest's seat, and
+// everything else is looked up inside that seat's table and restaurant.
 import type { Prisma } from "@prisma/client";
 import { cacheLife, cacheTag } from "next/cache";
 import {
@@ -15,13 +15,10 @@ import {
   type LineInput,
 } from "./menu";
 import { prisma } from "./prisma";
-import type { Bill, Method, Split, VisitView } from "./visit";
+import { lockTable, visitOf, type Seat } from "./seat";
+import type { Bill, Method, Split, TableView, VisitView } from "./visit";
 
 const HOUR = 60 * 60 * 1000;
-/** An open visit with no orders for this long belongs to guests who have left. */
-const ABANDONED = 8 * HOUR;
-/** How long guests can still look at a bill they have settled. */
-const KEEP_SETTLED = 2 * HOUR;
 /** Orders the kitchen has not looked at yet, per table. Stops runaway phones. */
 const MAX_WAITING = 12;
 
@@ -62,26 +59,41 @@ function toItem(
 /** Everything on a café's menu shares this tag; clear it when the menu changes. */
 export const menuTag = (restaurantId: string) => `menu:${restaurantId}`;
 
-export async function getCafe(token: string): Promise<Cafe | null> {
+/** A café's menu, by its public name. It says nothing about tables. */
+export async function getMenu(slug: string) {
   "use cache";
+  return readMenu({ slug });
+}
+export async function getMenuFor({ restaurantId }: Pick<Seat, "restaurantId">) {
+  const menu = await getMenuById(restaurantId);
+  if (!menu) throw new Error("A seat's restaurant is always there");
+  return menu;
+}
+async function getMenuById(id: string) {
+  "use cache";
+  return readMenu({ id });
+}
+
+async function readMenu(where: { id: string } | { slug: string }): Promise<Cafe | null> {
   // Prices and stock are checked again when an order is placed.
   cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
 
-  const table = await prisma.cafeTable.findFirst({
-    where: { qrToken: token, isActive: true },
-    include: { restaurant: true },
+  const restaurant = await prisma.restaurant.findUnique({
+    where,
+    select: { id: true, name: true, slug: true, priceNote: true },
   });
-  if (!table) return null;
-  cacheTag(menuTag(table.restaurantId));
+  if (!restaurant) return null;
+  const { id: restaurantId, name, slug, priceNote } = restaurant;
+  cacheTag(menuTag(restaurantId));
 
   const orderBy = [{ sortOrder: "asc" }, { name: "asc" }] as const;
   const [categories, items] = await Promise.all([
     prisma.menuCategory.findMany({
-      where: { restaurantId: table.restaurantId },
+      where: { restaurantId },
       orderBy: [...orderBy],
     }),
     prisma.menuItem.findMany({
-      where: { restaurantId: table.restaurantId },
+      where: { restaurantId },
       orderBy: [...orderBy],
       include: itemInclude,
     }),
@@ -93,18 +105,11 @@ export async function getCafe(token: string): Promise<Cafe | null> {
     { id: "more", name: "More", items: inCategory(null) },
   ];
   return {
-    name: table.restaurant.name,
-    priceNote: table.restaurant.priceNote,
-    table: table.number,
+    name,
+    slug,
+    priceNote,
     categories: menu.filter((category) => category.items.length),
   };
-}
-
-function findTable(token: string) {
-  return prisma.cafeTable.findFirst({
-    where: { qrToken: token, isActive: true },
-    select: { id: true, restaurantId: true, restaurant: { select: { timezone: true } } },
-  });
 }
 
 const visitInclude = {
@@ -124,55 +129,30 @@ const visitInclude = {
 } satisfies Prisma.VisitInclude;
 
 /**
- * The visit this guest belongs to: the one they ordered in, even just after it
- * was settled, or else whatever is open at the table.
+ * What a guest may know about their table. A phone that has not proved it is in
+ * the café learns only whether anyone has ordered there, never what.
  */
-async function findVisit(tableId: string, guest: string | undefined) {
-  const now = Date.now();
-  const open: Prisma.VisitWhereInput = {
-    tableId,
-    closedAt: null,
-    lastOrderAt: { gt: new Date(now - ABANDONED) },
-  };
-  if (guest) {
-    const mine = await prisma.visit.findFirst({
-      where: {
-        AND: [
-          {
-            OR: [
-              open,
-              { tableId, closedAt: { gt: new Date(now - KEEP_SETTLED) } },
-            ],
-          },
-          {
-            OR: [
-              { orders: { some: { guestKey: guest } } },
-              { billRequests: { some: { guestKey: guest } } },
-            ],
-          },
-        ],
-      },
-      orderBy: { openedAt: "desc" },
-      include: visitInclude,
-    });
-    if (mine) return mine;
+export async function readTable(seat: Seat): Promise<TableView> {
+  if (!seat.joinedAt) {
+    const visit = await prisma.visit.findFirst({ ...visitOf(seat), select: { id: true } });
+    return { seat: "new", open: !!visit, visit: null };
   }
-  return prisma.visit.findFirst({ where: open, include: visitInclude });
+  const visit = await prisma.visit.findFirst({ ...visitOf(seat), include: visitInclude });
+  return {
+    seat: visit?.closedAt ? "over" : "here",
+    open: !!visit && !visit.closedAt,
+    visit: visit && (await describeVisit(seat, visit)),
+  };
 }
 
-export async function readVisit(
-  token: string,
-  guest: string | undefined,
-): Promise<VisitView | null> {
-  const table = await findTable(token);
-  if (!table) return null;
-  const visit = await findVisit(table.id, guest);
-  if (!visit) return null;
-
+async function describeVisit(
+  { id: guest, restaurantId, restaurant: { timezone } }: Seat,
+  visit: Prisma.VisitGetPayload<{ include: typeof visitInclude }>,
+): Promise<VisitView> {
   const clock = new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: table.restaurant.timezone,
+    timeZone: timezone,
   });
   const time = (date: Date | null) => date && clock.format(date);
 
@@ -182,7 +162,7 @@ export async function readVisit(
   const kitchen = queued.length
     ? await prisma.order.findMany({
         where: {
-          restaurantId: table.restaurantId,
+          restaurantId,
           status: { in: ["PLACED", "ACCEPTED", "PREPARING"] },
           createdAt: { gt: new Date(Date.now() - 3 * HOUR) },
         },
@@ -248,25 +228,15 @@ const visitTotal = (orders: { status: string; totalPaisa: number }[]) =>
     0,
   );
 
-/**
- * Holds the table's row until the transaction ends, so two phones at one table
- * cannot open two visits, place one order twice or pay for the same cup.
- */
-const lockTable = (tx: Prisma.TransactionClient, tableId: string) =>
-  tx.$queryRaw`SELECT 1 FROM "CafeTable" WHERE "id" = ${tableId} FOR UPDATE`;
-
-export type OrderProblem = "invalid" | "table" | "changed" | "busy";
+export type OrderProblem = "invalid" | "here" | "over" | "changed" | "busy";
 
 export async function createOrder(
-  token: string,
-  guest: string,
+  seat: Seat,
   input: unknown,
-): Promise<{ orderId: string } | { problem: OrderProblem; restaurantId?: string }> {
+): Promise<{ orderId: string } | { problem: OrderProblem }> {
   const order = parseOrder(input);
   if (!order) return { problem: "invalid" };
-  const table = await findTable(token);
-  if (!table) return { problem: "table" };
-  const { id: tableId, restaurantId } = table;
+  const { id: guest, tableId, restaurantId } = seat;
 
   return prisma.$transaction(async (tx) => {
     await lockTable(tx, tableId);
@@ -274,12 +244,16 @@ export async function createOrder(
     // A retry of an order that did arrive.
     const before = await tx.order.findUnique({
       where: { clientKey: order.key },
-      select: { id: true, tableId: true },
+      select: { id: true, guestKey: true },
     });
     if (before)
-      return before.tableId === tableId
+      return before.guestKey === guest
         ? { orderId: before.id }
         : { problem: "invalid" as const };
+
+    let visit = await tx.visit.findFirst(visitOf(seat));
+    if (visit?.closedAt) return { problem: "over" as const };
+    if (!seat.hereUntil || seat.hereUntil < new Date()) return { problem: "here" as const };
 
     const rows = await tx.menuItem.findMany({
       where: { restaurantId, id: { in: order.lines.map((line) => line.itemId) } },
@@ -294,16 +268,17 @@ export async function createOrder(
     const total = lines.reduce((sum, line) => sum + line.unit * line.quantity, 0);
     // Never charge an amount the guest has not seen.
     if (lines.length !== order.lines.length || total !== order.expected)
-      return { problem: "changed" as const, restaurantId };
+      return { problem: "changed" as const };
 
     const now = new Date();
-    let visit = await tx.visit.findUnique({ where: { openTableId: tableId } });
-    if (visit && now.getTime() - visit.lastOrderAt.getTime() > ABANDONED) {
-      await tx.visit.update({
-        where: { id: visit.id },
-        data: { openTableId: null, closedAt: now },
-      });
-      visit = null;
+    if (!visit) {
+      // Whoever left without settling frees the table for the next guests.
+      const left = await tx.visit.findUnique({ where: { openTableId: tableId } });
+      if (left)
+        await tx.visit.update({
+          where: { id: left.id },
+          data: { openTableId: null, closedAt: left.lastOrderAt },
+        });
     }
     if (visit) {
       const waiting = await tx.order.count({
@@ -350,21 +325,19 @@ export async function createOrder(
 }
 
 export async function requestBill(
-  token: string,
-  guest: string,
+  { id: guest, tableId, joinedAt }: Seat,
   input: unknown,
 ): Promise<"ok" | "invalid" | "changed"> {
   const bill = parseBill(input);
-  const table = bill && (await findTable(token));
-  if (!table) return "invalid";
+  if (!bill || !joinedAt) return "invalid";
 
   return prisma.$transaction(async (tx) => {
-    await lockTable(tx, table.id);
-    const visit = await tx.visit.findUnique({
-      where: { openTableId: table.id },
+    await lockTable(tx, tableId);
+    const visit = await tx.visit.findFirst({
+      ...visitOf({ tableId, joinedAt }),
       include: visitInclude,
     });
-    if (!visit) return "changed";
+    if (!visit || visit.closedAt) return "changed";
 
     const total = visitTotal(visit.orders);
     let amount = total;
