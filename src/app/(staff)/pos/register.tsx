@@ -24,12 +24,16 @@ export function Register({menu,places,discount}:{menu:Cafe;places:Place[];discou
  const total=cart.reduce((n,l)=>n+l.quantity*discounted(l.price,off),0);
  const place=places.find(p=>p.number===number);
  function send(){
- if(!place||!total)return;
+ if(!place||!total||busy)return;
  const request=key||crypto.randomUUID();remember(request);warn("");
  run(async()=>{
  try{
  const result=await ring(number,place.visit,off,{key:request,expected:total,lines:cart});
- if("problem" in result){warn("The table, prices or availability changed. Refresh before taking the order again.");return}
+ if("problem" in result){
+    remember("");
+    warn(result.problem==="busy"?"The kitchen has too many pending orders for this table. Try again once they accept a ticket.":"The table, prices or availability changed. Check the basket or refresh.");
+    return;
+ }
  set([]);remember("");reduce(0);search("");router.push("/cashier");
  }catch{warn("Couldn’t confirm the order. Retry with the same basket or check the kitchen.")}
  })

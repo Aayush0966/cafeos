@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {useState} from "react";
 import {money, evenShare} from "@/lib/menu";
+import {Pulse} from "../history/pulse";
 import {ORDER} from "../../(marketing)/sample";
 import "./demo.css";
 
@@ -27,7 +28,7 @@ export default function Demo(){
  function reset(){go(0);pay(0);set([1,1,0,0]);milk(false);divide(false);choose("Cash")}
  return <>
  <header className="bar trial"><Link href="/">CafeOS</Link><p>Interactive demo</p><button className="plain" onClick={reset}>Start over</button></header>
- <main className="sample-room">
+ <main className="sample-room" data-step={step}>
  <section className="sample-table" aria-hidden="true">
  <div className="wood">
  {items.map((d,i)=>d.count>0&&<div className={"plate plate-"+i} key={d.id}><Image src={"/dishes/"+d.id+".webp"} width={400} height={400} alt="" unoptimized/>{d.count>1&&<b key={d.count}>× {d.count}</b>}</div>)}
@@ -47,7 +48,7 @@ export default function Demo(){
  <button className="do" disabled={!total} onClick={()=>go(1)}>Send to kitchen · {money(total)}</button></>:<>
  <article className="demo-paper">
  <h2 key={step} aria-live="polite">{view===1?stages[step-1]:view===2?"Table 4":"Sale recorded"}</h2>
- {view===1&&<progress value={step} max={4} aria-label="Kitchen progress"/>}
+ {view===1&&<div className="prep-track" role="progressbar" aria-label="Kitchen progress" aria-valuenow={step} aria-valuemin={0} aria-valuemax={4}><i style={{width:step*25+"%"}}/></div>}
  <ul>{lines.map(d=><li key={d.id}><span>{d.count} × {d.name}{oat&&d.id==="cappuccino"&&<small>Oat milk</small>}</span>{view!==1&&money(d.amount)}</li>)}</ul>
  {view!==1&&<><div><strong>Total</strong><strong>{money(total)}</strong></div>{!!paid&&<div><span>Paid by {method}</span>{money(paid)}</div>}</>}
  {view===3&&<div><span>Orders served</span>1</div>}
@@ -56,6 +57,7 @@ export default function Demo(){
  {view===2&&<><div className="methods">{["Cash","eSewa","Khalti"].map(m=><button className="plain" key={m} disabled={!!paid} aria-pressed={m===method} onClick={()=>choose(m)}>{m}</button>)}</div>
  <label className="checkline"><input type="checkbox" checked={split} disabled={!!paid} onChange={e=>divide(e.target.checked)}/>Split evenly for two</label>
  <button className="do" onClick={()=>{pay(paid+due);if(paid+due===total)go(6)}}>Record {paid?"second share · ":""}{money(due)}</button></>}
+ {view===3&&<Pulse title="Sales by dish" points={lines.map(d=>({label:d.name,value:d.amount,tick:d.name.split(" ")[0]}))}/>}
  {view===3&&<><Link className="do" href="/start">Set up your café</Link><button className="plain" onClick={reset}>Try another order</button></>}
  </>}
  </div>

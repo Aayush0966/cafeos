@@ -309,6 +309,11 @@ export async function createOrder(
       select: {restaurant:{select:{taxBps:true,serviceBps:true}}},
     });
     if (!place) return {problem:"over" as const};
+    // A QR replacement or archive may have revoked the seat while this
+    // order was waiting for the table lock.
+    if (!counter && !await tx.seat.findFirst({
+      where:{id:guest,tableId,restaurantId,expiresAt:{gt:new Date()}},select:{id:true},
+    })) return {problem:"over" as const};
 
     // A retry of an order that did arrive.
     const before = await tx.order.findUnique({

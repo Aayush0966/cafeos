@@ -10,6 +10,9 @@ test("a visitor can serve a split order without any account",async({page})=>{
  await page.getByRole("button",{name:"Record Rs 375"}).click();
  await page.getByRole("button",{name:"Record second share · Rs 375"}).click();
  await expect(page.getByText("Sale recorded")).toBeVisible();
+ const chart=page.getByRole("group",{name:"Sales by dish"});
+ await chart.getByRole("button",{name:/Almond croissant/}).click();
+ await expect(page.locator(".pulse output")).toContainText("Rs 310");
  await page.getByRole("button",{name:"Start over"}).click();
  await expect(page.getByRole("button",{name:"Send to kitchen · Rs 690"})).toBeVisible();
 });

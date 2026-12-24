@@ -59,7 +59,7 @@ export function Bar({
         <summary>{name}</summary>
         <div>
           <p>{ROLE_NAMES[role]}</p>
-          <Link href="/password">Change password</Link>
+          <Link href="/password">Password & recovery</Link>
           <form action={leave}>
             <button>Sign out</button>
           </form>
