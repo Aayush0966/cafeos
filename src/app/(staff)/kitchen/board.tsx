@@ -1,5 +1,6 @@
 "use client";
 
+import {placeName} from "@/lib/receipt";
 import { useEffect, useRef, useState } from "react";
 import type { Board, Stock, Ticket } from "@/lib/kitchen";
 import { canCancel, lastStatus, nextStatus, type Status } from "@/lib/progress";
@@ -121,7 +122,7 @@ function Slip({
     setBusy(false);
   };
   const move = (to: Status) => act(() => moveOrder({ id, from: status, to }));
-  const table = ticket.table === null ? "No table" : `Table ${ticket.table}`;
+  const table = ticket.table === null ? "No table" : placeName(ticket.table);
   return (
     <li className="slip" data-late={late} aria-busy={busy}>
       <header>

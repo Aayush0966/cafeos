@@ -1,5 +1,6 @@
 "use client";
 
+import {placeName} from "@/lib/receipt";
 import { useState } from "react";
 import { hasReference, METHOD_NAMES, METHODS, type Method } from "@/lib/bill";
 import { money } from "@/lib/menu";
@@ -60,7 +61,7 @@ export function TakePayment({
 
   return (
     <Dialog
-      title={request ? `${request.who}, table ${table.table}` : `Table ${table.table}`}
+      title={request ? `${request.who}, ${placeName(table.table).toLowerCase()}` : placeName(table.table)}
       onClose={onClose}
     >
       <form
