@@ -14,7 +14,6 @@ export default function Page() {
           first={await readTill(staff)}
           timezone={staff.cafe.timezone}
           canCorrect={may(staff.role, "correct")}
-          demo={staff.cafe.isDemo}
         />
       )}
     </Screen>

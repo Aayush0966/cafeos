@@ -218,7 +218,7 @@ test("nobody pays more than is owed, twice, or with a code already used", async 
   );
   assert.equal(
     await takePayment(cashier, pay({ visitId: a.visitId, amount: 1000, method: "KHALTI" })),
-    "reference",
+    null,
   );
   assert.equal(
     await takePayment(

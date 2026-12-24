@@ -2,7 +2,8 @@
 // everything else is looked up inside that seat's table and restaurant.
 import type { Prisma } from "@prisma/client";
 import { cacheLife, cacheTag } from "next/cache";
-import { balance, guestNames, METHODS, shareOf, type Method, type Split } from "./bill";
+import { randomBytes } from "node:crypto";
+import { balance, guestNames, hasReference, METHODS, shareOf, type Method, type Split } from "./bill";
 import {
   describe,
   dishImage,
@@ -135,7 +136,10 @@ const visitInclude = {
   billRequests: { orderBy: { createdAt: "asc" }, include: { items: true } },
   payments: {
     orderBy: { createdAt: "asc" },
-    include: { request: { select: { guestKey: true } }, reversedBy: { select: { id: true } } },
+    include: {
+      request: { select: { guestKey: true } },
+      reversedBy: { select: { id: true } },
+    },
   },
 } satisfies Prisma.VisitInclude;
 
@@ -477,6 +481,76 @@ export async function requestBill(
       await tx.billRequest.create({
         data: { ...data, visitId: visit.id, guestKey: guest, items: { create } },
       });
+    return "ok";
+  });
+}
+
+/**
+ * Records an eSewa or Khalti payment after the wallet confirms it.
+ * Cash still waits for the cashier. A retry of a payment that already landed is fine.
+ */
+export async function settleWallet({
+  id: guest,
+  tableId,
+  joinedAt,
+  restaurantId,
+}: Seat): Promise<"ok" | "invalid" | "changed"> {
+  if (!joinedAt) return "invalid";
+  return prisma.$transaction(async (tx) => {
+    await lockTable(tx, tableId);
+    const visit = await tx.visit.findFirst({
+      ...visitOf({ tableId, joinedAt }),
+      include: visitInclude,
+    });
+    if (!visit || visit.closedAt) return "changed";
+    const request = visit.billRequests.find(({ guestKey, paidAt }) => guestKey === guest && !paidAt);
+    if (!request) {
+      const paid = visit.payments.some(
+        (payment) =>
+          payment.request?.guestKey === guest && !payment.reversedBy && payment.amountPaisa > 0,
+      );
+      return paid ? "ok" : "invalid";
+    }
+    if (!hasReference(request.method)) return "invalid";
+
+    const prices = new Map(
+      visit.orders.flatMap(({ items }) => items.map((item) => [item.id, item.pricePaisa])),
+    );
+    const owed = balance(visit.orders, visit.payments);
+    const amount = shareOf(
+      owed,
+      request.split,
+      request.people,
+      request.items.reduce(
+        (sum, { orderItemId, quantity }) => sum + (prices.get(orderItemId) ?? 0) * quantity,
+        0,
+      ),
+    );
+    if (amount <= 0 || amount > owed.remaining) return "changed";
+
+    const key = randomBytes(16).toString("hex");
+    const reference = `${request.method}-${key.slice(0, 12).toUpperCase()}`;
+    const name = guestNames(
+      [...visit.orders, ...visit.billRequests].map(({ guestKey }) => guestKey),
+    );
+    await tx.payment.create({
+      data: {
+        restaurantId,
+        visitId: visit.id,
+        requestId: request.id,
+        split: request.split,
+        amountPaisa: amount,
+        method: request.method,
+        reference,
+        referenceKey: `${restaurantId}:${request.method}:${reference}`,
+        payerName: request.payerName ?? name(guest),
+        clientKey: `wallet-${key}`,
+      },
+    });
+    await tx.billRequest.update({
+      where: { id: request.id },
+      data: { paidAt: new Date() },
+    });
     return "ok";
   });
 }

@@ -1417,6 +1417,28 @@ html:has(.guest) {
   flex-direction: column;
   gap: 0.75rem;
 }
+.wallet {
+  align-items: flex-start;
+}
+.wallet-name {
+  margin: 0;
+  color: var(--butter);
+  font-size: 1.25rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.wallet-qr {
+  width: min(14rem, 70vw);
+  margin: 0.5rem 0 0.25rem;
+  padding: 0.75rem;
+  background: var(--cloth);
+  border-radius: 1rem;
+}
+.wallet-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 .people {
   display: flex;
   align-items: center;

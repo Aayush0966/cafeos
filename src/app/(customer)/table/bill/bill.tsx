@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { METHOD_NAMES, METHODS, shareOf, type Method, type Split } from "@/lib/bill";
+import { useCallback, useState } from "react";
+import { hasReference, METHOD_NAMES, METHODS, shareOf, type Method, type Split } from "@/lib/bill";
 import { MAX_NAME, money } from "@/lib/menu";
 import {
   billUnits,
@@ -12,11 +12,12 @@ import {
   type Payer,
   type VisitView,
 } from "@/lib/visit";
-import { askForBill } from "../actions";
+import { askForBill, finishWalletPay } from "../actions";
 import { Here } from "../here";
 import { BackTo, Loading, Offline, Stepper } from "../parts";
 import { useTable } from "../provider";
 import { togglePick } from "../stage";
+import { WalletPay } from "./wallet";
 
 const SPLITS: [Split, string][] = [
   ["WHOLE", "All of it"],
@@ -25,8 +26,6 @@ const SPLITS: [Split, string][] = [
 ];
 const HOW: Partial<Record<Method, string>> = {
   CASH: "We’ll bring change to your table.",
-  ESEWA: "We’ll bring our eSewa QR code to your table.",
-  KHALTI: "We’ll bring our Khalti QR code to your table.",
 };
 
 export function BillScreen() {
@@ -134,10 +133,12 @@ const Payers = ({ payers }: { payers: Payer[] }) =>
   ) : null;
 
 function Pay({ visit, draft }: { visit: VisitView; draft: BillDraft }) {
-  const { base, showView, editBill, gone } = useTable();
+  const { base, cafe, showView, editBill, gone } = useTable();
   const [asking, setAsking] = useState(false);
+  const [wallet, setWallet] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { split, people, method, name, picked } = draft;
+  const paysNow = hasReference(method);
   const { owed } = visit;
 
   const units = billUnits(visit, picked);
@@ -165,11 +166,36 @@ function Pay({ visit, draft }: { visit: VisitView; draft: BillDraft }) {
         setProblem("That’s a lot of changes at once. Wait a minute and ask again.");
       else if (result !== "ok")
         setProblem("Your table’s bill has just changed. Check it and ask again.");
+      else if (paysNow) setWallet(true);
     } catch {
       setProblem("We couldn’t reach the café. Check your connection and try again.");
     }
     setAsking(false);
   }
+
+  const paidInWallet = useCallback(async () => {
+    const { result, view } = await finishWalletPay();
+    if (!view) return gone();
+    showView(view);
+    if (result === "ok") return setWallet(false);
+    setWallet(false);
+    setProblem(
+      result === "wait"
+        ? "That’s a lot of changes at once. Wait a minute and ask again."
+        : "Your table’s bill has just changed. Check it and ask again.",
+    );
+  }, [gone, showView]);
+
+  if (wallet)
+    return (
+      <WalletPay
+        cafe={cafe.name}
+        method={method}
+        amount={amount}
+        onPaid={paidInWallet}
+        onCancel={() => setWallet(false)}
+      />
+    );
 
   return (
     <main className="panel">
@@ -302,17 +328,19 @@ function Pay({ visit, draft }: { visit: VisitView; draft: BillDraft }) {
           <button
             className="do"
             data-done={asked}
-            disabled={asking || asked || !amount}
+            disabled={asking || (asked && !paysNow) || !amount}
             onClick={ask}
           >
             <span aria-live="polite">
-              {asked
+              {asked && !paysNow
                 ? "Someone is on their way"
                 : !amount
                   ? "Tap the plates that are yours"
-                  : visit.bill
-                    ? "Change what you asked for"
-                    : `Ask to pay ${money(amount)}`}
+                  : paysNow
+                    ? `Pay ${money(amount)} with ${METHOD_NAMES[method]}`
+                    : visit.bill
+                      ? "Change what you asked for"
+                      : `Ask to pay ${money(amount)}`}
             </span>
           </button>
           {asked && <p className="small">{HOW[method]}</p>}

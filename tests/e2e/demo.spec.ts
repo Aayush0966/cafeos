@@ -35,6 +35,23 @@ test("a visitor picks a demo table and places a real order", async ({ page }) =>
   await expect(page.getByRole("button", { name: new RegExp(`Close table ${table}`) })).toBeVisible();
 });
 
+test("demo eSewa pays from the guest bill without the cashier", async ({ page }) => {
+  const table = test.info().project.name === "phone" ? 8 : 7;
+  await page.goto("/demo");
+  await page.getByRole("button", { name: `Table ${table}` }).click();
+  await page.getByRole("link", { name: "See the menu" }).click();
+  await add(page, "Cappuccino");
+  await page.locator('a[href="/table/order"]').click();
+  await page.getByRole("button", { name: "Place order" }).click();
+  await expect(page).toHaveURL(/\/table\/orders\//);
+  await page.getByRole("link", { name: "See the bill" }).click();
+  await page.getByText("eSewa", { exact: true }).click();
+  await page.getByRole("button", { name: "Pay Rs 320 with eSewa" }).click();
+  await expect(page.getByText("Waiting for eSewa to confirm this payment.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All settled" })).toBeVisible();
+  await expect(page.locator(".payers")).toContainText("Paid by eSewa");
+});
+
 test("owner setup stays closed without an invite code", async ({ page }) => {
   await page.goto("/start");
   await expect(page.getByRole("heading", { name: "Setup is by invitation" })).toBeVisible();

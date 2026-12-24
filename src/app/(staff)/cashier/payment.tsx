@@ -32,13 +32,11 @@ const notes = (amount: number) => [
 export function TakePayment({
   table,
   request,
-  demo = false,
   onDone,
   onClose,
 }: {
   table: OpenTable;
   request: Asked | null;
-  demo?: boolean;
   onDone: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -53,7 +51,6 @@ export function TakePayment({
   );
   const [typed, setTyped] = useState(rupees(table.owed.remaining));
   const [given, setGiven] = useState("");
-  const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -77,7 +74,7 @@ export function TakePayment({
               requestId: request?.id ?? null,
               amount,
               method,
-              reference: hasReference(method) ? reference : null,
+              reference: null,
               tendered,
               key,
             });
@@ -120,24 +117,10 @@ export function TakePayment({
           ))}
         </fieldset>
         {hasReference(method) ? (
-          <label>
-            Transaction code
-            <input
-              required={!demo}
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={40}
-              value={reference}
-              onChange={(event) => setReference(event.target.value)}
-              aria-describedby="code-help"
-            />
-            <small id="code-help">
-              {demo
-                ? "Optional in the demo. Leave it blank and CafeOS will record a demo code."
-                : `See that the money has arrived in the café’s own ${METHOD_NAMES[method]} first, and copy the code from there.`}
-            </small>
-          </label>
+          <p className="small">
+            {METHOD_NAMES[method]} marks the payment done when the wallet confirms. Guests can pay
+            it from their bill.
+          </p>
         ) : (
           <div className="cash">
             <label>

@@ -30,12 +30,10 @@ export function Counter({
   first,
   timezone,
   canCorrect,
-  demo = false,
 }: {
   first: Till;
   timezone: string;
   canCorrect: boolean;
-  demo?: boolean;
 }) {
   const { view, online, refresh } = useLive("/cashier/live", first);
   const now = useNow(view.now);
@@ -95,7 +93,6 @@ export function Counter({
           table={table}
           timezone={timezone}
           canCorrect={canCorrect}
-          demo={demo}
           refresh={refresh}
           onBack={() => choose(null)}
         />
@@ -121,14 +118,12 @@ function OneTable({
   table,
   timezone,
   canCorrect,
-  demo,
   refresh,
   onBack,
 }: {
   table: OpenTable;
   timezone: string;
   canCorrect: boolean;
-  demo: boolean;
   refresh: () => Promise<void>;
   onBack: () => void;
 }) {
@@ -317,7 +312,6 @@ function OneTable({
         <TakePayment
           table={table}
           request={paying === "other" ? null : paying}
-          demo={demo}
           onDone={refresh}
           onClose={() => setPaying(null)}
         />
