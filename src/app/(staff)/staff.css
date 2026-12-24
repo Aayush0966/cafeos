@@ -945,3 +945,14 @@
     animation: none !important;
   }
 }
+
+@keyframes unfold{from{opacity:0;translate:0 .55rem}}
+@keyframes arriveSlip{from{opacity:0;translate:0 -8px;rotate:-1deg}}
+@media(prefers-reduced-motion:no-preference){
+.staff main:not(.sample-room),.staff .dialog[open],.staff .bill,.staff .work-list,.staff .notice,.staff .problem:not(:empty){animation:unfold .28s cubic-bezier(.2,.75,.25,1) backwards}
+.staff .slip,.staff .tables li,.staff tbody tr,.staff .team>ul>li{animation:arriveSlip .3s ease-out backwards}
+.staff .dialog[open]::backdrop{animation:come .25s ease-out}
+.staff :is(.plain,.do,.quantity button,.bar nav a,.table){transition:scale .18s ease,background-color .2s,color .2s,box-shadow .2s}
+.staff :is(.plain,.do,.quantity button,.table):active:not(:disabled){scale:.97}
+.staff .slip .do:focus-visible{outline-color:var(--room)}
+}
