@@ -67,3 +67,15 @@
 .card-wrap,.table-card,.paper-receipt{background:white;color:black;break-inside:avoid;animation:none!important}
 .table-card{border:1px dashed #777}
 }
+.register{display:grid;grid-template-columns:minmax(0,1fr) minmax(18rem,32%);gap:2rem;align-items:start}
+.register h2{margin:1.5rem 0 1rem}
+.pick-dishes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.75rem}
+.pick-dishes button,.basket{background:var(--well);border-radius:1.25rem;display:grid;gap:.45rem;padding:1rem}
+.pick-dishes button{cursor:pointer;place-items:center;border:1px solid var(--line)}
+.pick-dishes button:disabled{opacity:.5;cursor:default}
+.pick-dishes img{border-radius:50%;object-fit:cover}
+.basket{position:sticky;top:1rem;gap:1rem;max-height:93svh;overflow:auto;background:var(--room);border:1px solid var(--line)}
+.staff .cashier .tables a.do{margin-bottom:1rem;text-decoration:none}
+.staff .bill>header{flex-wrap:wrap;gap:.5rem}
+@media(max-width:720px){.register{display:flex;flex-direction:column}.register>section,.register .basket{width:100%}.register .basket{position:static;max-height:none;order:-1}.pick-dishes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){.pick-dishes img{transition:transform .32s ease}.pick-dishes button:enabled:hover img{transform:scale(1.06) rotate(-4deg)}.basket .work-row{animation:unfold .25s ease-out}}

@@ -34,7 +34,7 @@ const prisma = new PrismaClient({
 });
 const cafe = await prisma.restaurant.findUnique({
   where: { slug },
-  include: { tables: { where: { isActive: true }, orderBy: { number: "asc" } } },
+  include: { tables: { where: { isActive: true, number:{gt:0} }, orderBy: { number: "asc" } } },
 });
 if (!cafe) stop(`There is no café called "${slug}" in this database.`);
 const { id, name, tables, counterKey } = cafe!;

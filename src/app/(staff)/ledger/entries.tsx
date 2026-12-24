@@ -1,5 +1,6 @@
 "use client";
 
+import {placeName} from "@/lib/receipt";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -61,7 +62,7 @@ export function Entries({ ledger, canCorrect }: { ledger: Ledger; canCorrect: bo
             {unpaid.map((visit) => (
               <li key={visit.id}>
                 <span>
-                  Table {visit.table}, {money(visit.amount)}
+                  {placeName(visit.table)}, {money(visit.amount)}
                 </span>
                 <small>
                   {visit.at}
@@ -92,7 +93,7 @@ export function Entries({ ledger, canCorrect }: { ledger: Ledger; canCorrect: bo
             {entries.map((entry) => (
               <tr key={entry.id} data-off={entry.undone || entry.undoes}>
                 <td>{entry.at}</td>
-                <td>Table {entry.table}</td>
+                <td>{placeName(entry.table)}</td>
                 <td>
                   {METHOD_NAMES[entry.method]}
                   {entry.who && `, ${entry.who}`}
@@ -107,7 +108,7 @@ export function Entries({ ledger, canCorrect }: { ledger: Ledger; canCorrect: bo
                     {!entry.undoes && !entry.undone && (
                       <button
                         className="plain"
-                        aria-label={`Undo ${money(entry.amount)} at table ${entry.table}, ${entry.at}`}
+                        aria-label={`Undo ${money(entry.amount)} at ${placeName(entry.table).toLowerCase()}, ${entry.at}`}
                         onClick={() => setUndoing(entry.id)}
                       >
                         Undo

@@ -16,6 +16,7 @@ import {
   type Item,
   type LineInput,
 } from "./menu";
+import { discounted } from "./receipt";
 import { prisma } from "./prisma";
 import { isMoving, minutesNeeded } from "./progress";
 import { lockTable, visitOf, type Seat } from "./seat";
@@ -292,8 +293,9 @@ function countItems(requests: { items: { orderItemId: string; quantity: number }
 export type OrderProblem = "invalid" | "here" | "over" | "changed" | "busy";
 
 export async function createOrder(
-  seat: Seat,
+  seat: Pick<Seat,"id"|"tableId"|"restaurantId"|"joinedAt"|"hereUntil">,
   input: unknown,
+  counter?: {visit:string|null;discountBps:number;actorId:string},
 ): Promise<{ orderId: string } | { problem: OrderProblem }> {
   const order = parseOrder(input);
   if (!order) return { problem: "invalid" };
@@ -311,14 +313,17 @@ export async function createOrder(
     // A retry of an order that did arrive.
     const before = await tx.order.findUnique({
       where: { clientKey: order.key },
-      select: { id: true, guestKey: true },
+      select: { id: true, guestKey: true, tableId:true },
     });
     if (before)
-      return before.guestKey === guest
+      return before.guestKey === guest && before.tableId===tableId
         ? { orderId: before.id }
         : { problem: "invalid" as const };
 
-    let visit = await tx.visit.findFirst(visitOf(seat));
+    let visit = counter
+      ? await tx.visit.findUnique({where:{openTableId:tableId}})
+      : await tx.visit.findFirst(visitOf(seat));
+    if(counter && (visit?.id??null)!==counter.visit) return {problem:"changed" as const};
     if (visit?.closedAt) return { problem: "over" as const };
     if (!seat.hereUntil || seat.hereUntil < new Date()) return { problem: "here" as const };
 
@@ -330,11 +335,11 @@ export async function createOrder(
     const lines = order.lines.flatMap((line) => {
       const item = items.get(line.itemId);
       const priced = item && priceItem(item, line.optionIds);
-      return priced ? [{ ...line, ...priced, name: item.name }] : [];
+      return priced ? [{ ...line, ...priced, unit:discounted(priced.unit,counter?.discountBps??0), name: item.name }] : [];
     });
     const total = lines.reduce((sum, line) => sum + line.unit * line.quantity, 0);
     // Never charge an amount the guest has not seen.
-    if (lines.length !== order.lines.length || total !== order.expected)
+    if (lines.length !== order.lines.length || total > 2147483647 || total !== order.expected)
       return { problem: "changed" as const };
 
     const now = new Date();
@@ -371,6 +376,7 @@ export async function createOrder(
         clientKey: order.key,
         totalPaisa: total,
         ...place.restaurant,
+        discountBps:counter?.discountBps??0,
         createdAt: now,
         readyBy: new Date(now.getTime() + minutes * MINUTE),
         items: {
@@ -392,6 +398,10 @@ export async function createOrder(
         },
       },
     });
+    if(counter)await tx.cafeEvent.create({data:{
+      restaurantId, actorId:counter.actorId, action:"Staff order",
+      detail:id+" · "+total+" paisa · "+counter.discountBps/100+"% off",
+    }});
     return { orderId: id };
   });
 }

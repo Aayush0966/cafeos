@@ -1,5 +1,6 @@
 "use client";
 
+import {placeName} from "@/lib/receipt";
 import Link from "next/link";
 import { useState } from "react";
 import { METHOD_NAMES } from "@/lib/bill";
@@ -48,6 +49,7 @@ export function Counter({
       <section className="tables" aria-label="Open tables">
         <h1 className="hidden">Cashier</h1>
         <Offline online={online} />
+        <Link className="do" href="/pos">New order</Link>
         <p className="code">
           <span>
             Counter code
@@ -75,7 +77,7 @@ export function Counter({
                 data-asking={!!open.asked.length}
                 onClick={() => choose(open.visitId)}
               >
-                <span className="table-name">Table {open.table}</span>
+                <span className="table-name">{placeName(open.table)}</span>
                 <span className="table-owed">
                   {open.owed.remaining ? money(open.owed.remaining) : "Paid"}
                 </span>
@@ -164,7 +166,7 @@ function OneTable({
         All tables
       </button>
       <header>
-        <h2 id="bill-title">Table {table.table}</h2>
+        <h2 id="bill-title">{placeName(table.table)}</h2>
         <Link className="plain" href={"/history?visit="+table.visitId}>Receipt</Link>
         <p>Since {clock(table.openedAt)}</p>
       </header>
@@ -300,7 +302,7 @@ function OneTable({
                 })
               }
             >
-              Close table {table.table}
+              Close {placeName(table.table).toLowerCase()}
             </button>
           </>
         )}
@@ -332,7 +334,7 @@ function OneTable({
       )}
       {leaving && (
         <Reason
-          title={`Close table ${table.table} unpaid`}
+          title={`Close ${placeName(table.table).toLowerCase()} unpaid`}
           say={`${money(owed.remaining)} is still owed. The ledger will show it, with your name and the reason.`}
           action="Close unpaid"
           onClose={() => setLeaving(false)}
