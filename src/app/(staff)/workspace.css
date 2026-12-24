@@ -4,7 +4,7 @@
 .staff .bar>select{max-width:50vw}
 .staff .who{z-index:4}
 .staff .workspace{max-width:76rem;margin-inline:auto;padding-block:clamp(1.25rem,4vw,3rem);overflow-wrap:anywhere}
-.workspace h1{font-size:clamp(2rem,4.5vw,3.5rem);letter-spacing:-.025em}
+.staff .workspace h1{font-size:clamp(2rem,4.5vw,3.5rem);letter-spacing:-.025em}
 .workspace h2{font-size:1.75rem}
 .workspace small,.preferences p{color:var(--soft)}
 .staff .work-row,.work-head,.cluster,.subnav{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
@@ -12,6 +12,7 @@
 .staff .work-row{padding:1rem 0;border-bottom:1px solid var(--line)}
 .work-row>*,.cluster>*,.staff .twins>*{min-width:0;max-width:100%}
 .staff .work-row label{flex:1 1 10rem}
+.staff .work-row input,.staff .work-row select{width:100%;max-width:100%}
 .work-head{margin-bottom:1.25rem}
 .staff .subnav{margin:0 0 1.4rem;gap:.35rem}
 .subnav .plain[aria-current=page]{color:var(--ink);background:var(--cloth);box-shadow:none}

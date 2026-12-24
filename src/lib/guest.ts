@@ -402,6 +402,20 @@ export async function createOrder(
       restaurantId, actorId:counter.actorId, action:"Staff order",
       detail:id+" · "+total+" paisa · "+counter.discountBps/100+"% off",
     }});
+    // Save actual use with the order. Tomorrow's recipe may be different.
+    const recipe=await tx.recipePart.findMany({
+      where:{itemId:{in:lines.map(l=>l.itemId)},stock:{restaurantId}}
+    });
+    const uses=new Map<string,number>();
+    for(const part of recipe){
+      const count=lines.filter(l=>l.itemId===part.itemId).reduce((sum,l)=>sum+l.quantity,0);
+      uses.set(part.stockId,(uses.get(part.stockId)??0)+count*part.quantity);
+    }
+    for(const stockId of Array.from(uses.keys()).sort()){
+      const quantity=uses.get(stockId)!;
+      await tx.stockItem.update({where:{id:stockId,restaurantId},data:{quantity:{decrement:quantity}}});
+      await tx.stockUse.create({data:{orderId:id,stockId,quantity}});
+    }
     return { orderId: id };
   });
 }

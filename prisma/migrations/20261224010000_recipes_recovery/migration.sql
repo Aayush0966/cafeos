@@ -1,0 +1,14 @@
+ALTER TABLE "User" ADD COLUMN "recoveryHash" TEXT;
+CREATE UNIQUE INDEX "User_recoveryHash_key" ON "User"("recoveryHash");
+CREATE TABLE "RecipePart" (
+ "itemId" TEXT NOT NULL REFERENCES "MenuItem"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+ "stockId" TEXT NOT NULL REFERENCES "StockItem"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+ "quantity" INTEGER NOT NULL,
+ PRIMARY KEY ("itemId","stockId")
+);
+CREATE TABLE "StockUse" (
+ "orderId" TEXT NOT NULL REFERENCES "Order"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+ "stockId" TEXT NOT NULL REFERENCES "StockItem"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+ "quantity" INTEGER NOT NULL,
+ PRIMARY KEY ("orderId","stockId")
+);

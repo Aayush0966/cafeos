@@ -167,7 +167,7 @@ function OneTable({
       </button>
       <header>
         <h2 id="bill-title">{placeName(table.table)}</h2>
-        <Link className="plain" href={"/history?visit="+table.visitId}>Receipt</Link>
+        <Link className="plain" prefetch={false} href={"/history?visit="+table.visitId}>Receipt</Link>
         <p>Since {clock(table.openedAt)}</p>
       </header>
 

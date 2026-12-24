@@ -4,6 +4,7 @@ import {check,type Staff} from "@/lib/staff";
 import {money} from "@/lib/menu";
 import {Export,Print} from "./tools";
 import {balance} from "@/lib/bill";
+import {METHOD_NAMES} from "@/lib/bill";
 import {placeName,included} from "@/lib/receipt";
 import Link from "next/link";
 
@@ -47,6 +48,7 @@ export async function Report({staff,query,open}:{staff:Staff;query:Record<string
  {!!tax&&<small>Included tax · {money(tax)}</small>}{!!service&&<small>Included service · {money(service)}</small>}
  </section>})}
  <div><strong>Total</strong>{money(owed.total)}</div><div><span>Paid</span>{money(owed.paid)}</div><div><span>Balance</span>{money(owed.remaining)}</div>
+ {visit.payments.map(p=><small key={p.id}>{METHOD_NAMES[p.method]} · {money(p.amountPaisa)} · {fmt.format(p.createdAt)}</small>)}
  <Print/></article>}
  <form className="work-row" key={end+days+search}>
  <label>Through<input type="date" name="day" defaultValue={end} max={today} min="2000-01-02"/></label>
@@ -59,6 +61,6 @@ export async function Report({staff,query,open}:{staff:Staff;query:Record<string
  <div className="work-head"><h2>Orders · {shown.length}</h2><Export rows={csv}/></div>
  {!shown.length&&<p className="small">No matching orders in this period.</p>}
  {shown.map(o=><div key={o.id} className="work-row"><div><strong>{label(o.table?.number)} · {fmt.format(o.createdAt)}</strong><p>{o.items.map(i=>i.quantity+" × "+i.nameSnapshot).join(", ")}</p><small>{o.status} · {money(o.totalPaisa)}{o.discountBps?" · "+o.discountBps/100+"% off":""}</small></div>
- {o.visitId&&<Link className="plain" href={"/history?visit="+o.visitId+"&day="+end+"&days="+days+"&q="+encodeURIComponent(search)}>Table receipt</Link>}</div>)}
+ {o.visitId&&<Link className="plain" prefetch={false} href={"/history?visit="+o.visitId+"&day="+end+"&days="+days+"&q="+encodeURIComponent(search)}>Table receipt</Link>}</div>)}
  </>
 }

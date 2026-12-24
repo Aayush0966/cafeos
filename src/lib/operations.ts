@@ -12,7 +12,7 @@ export function field(f:FormData,key:string,max=100){
 }
 export function numberField(f:FormData,key:string,min:number,max:number,scale=1){
  const raw=field(f,key,15),n=Number(raw)*scale;
- if(!/^\d+(\.\d{1,2})?$/.test(raw)||Math.abs(n-Math.round(n))>1e-6||Math.round(n)<min||Math.round(n)>max)throw new Invalid("Check "+key+" and try again.");
+ if(!/^-?\d+(\.\d{1,2})?$/.test(raw)||Math.abs(n-Math.round(n))>1e-6||Math.round(n)<min||Math.round(n)>max)throw new Invalid("Check "+key+" and try again.");
  return Math.round(n)
 }
 export function required(f:FormData,key:string,max=80){
@@ -65,6 +65,12 @@ export async function change(staff:Staff,form:FormData){
  const dish=id?await tx.menuItem.update({where,data}):await tx.menuItem.create({data:{...data,restaurantId}});
  await tx.menuItemModifier.deleteMany({where:{menuItemId:dish.id}});
  if(groups.length)await tx.menuItemModifier.createMany({data:groups.map((groupId,sortOrder)=>({menuItemId:dish.id,groupId,sortOrder}))});
+ const stock=await tx.stockItem.findMany({where:{restaurantId},select:{id:true}});
+ const recipe=stock.filter(s=>form.has("use-"+s.id)).map(s=>({
+   itemId:dish.id,stockId:s.id,quantity:numberField(form,"use-"+s.id,0,100000)
+ })).filter(r=>r.quantity>0);
+ await tx.recipePart.deleteMany({where:{itemId:dish.id}});
+ if(recipe.length)await tx.recipePart.createMany({data:recipe});
  detail=dish.name+" · "+data.pricePaisa+" paisa";break}
  case "remove dish":await tx.menuItem.delete({where});break;
  case "modifier":{
@@ -94,9 +100,11 @@ export async function change(staff:Staff,form:FormData){
  await tx.seat.deleteMany({where:{tableId:id,restaurantId}});break}
  case "stock":{
  const data={name:named(),unit:required(form,"unit",18),minimum:numberField(form,"minimum",0,100000000),quantity:numberField(form,"quantity",0,100000000)};
- if(id)await tx.stockItem.update({where,data});else await tx.stockItem.create({data:{restaurantId,...data}});
+ if(id)await tx.stockItem.update({where:{...where,quantity:numberField(form,"previous",-100000000,100000000)},data});else await tx.stockItem.create({data:{restaurantId,...data}});
  detail=data.name+" · "+data.quantity+" "+data.unit;break}
- case "remove stock":await tx.stockItem.delete({where});break;
+ case "remove stock":
+ if(await tx.recipePart.count({where:{stockId:id,stock:{restaurantId}}})||await tx.stockUse.count({where:{stockId:id,stock:{restaurantId}}}))throw new Invalid("This ingredient is part of a recipe or a recorded order. Keep it for stock history.");
+ await tx.stockItem.delete({where});break;
  default:throw new Invalid("Unknown change.")
  }
  await tx.cafeEvent.create({data:{restaurantId,actorId,action,detail}});

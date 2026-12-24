@@ -123,7 +123,7 @@ if (command === "owner") {
   const known = await prisma.user.findUnique({ where: { email }, include: { memberships: true } });
   if (known?.memberships.some((other) => other.restaurantId !== id))
     stop(`${email} already works at another café, so their password stays theirs. Add them at /team.`);
-  const fresh = { name: extra, passwordHash: await hashPassword(password), mustChoose: true };
+  const fresh = { name: extra, recoveryHash:null, passwordHash: await hashPassword(password), mustChoose: true };
   const user = await prisma.user.upsert({
     where: { email },
     create: { email, ...fresh },
