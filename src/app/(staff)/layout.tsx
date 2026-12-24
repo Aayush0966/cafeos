@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "../globals.css";
 import "./staff.css";
+import "./workspace.css";
 
 const ysabeau = localFont({
   src: "../../fonts/ysabeau.woff2",

@@ -226,11 +226,10 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
         <div className="sit">
           <h2>Take a seat</h2>
           <p className="intro">
-            Look through Kiln’s menu the way a guest does. Orders open when they
-            scan the code on their table.
+            Bring your menu, set out the table cards and take your first order.
           </p>
-          <Link className="go" href={MENU_PATH}>
-            See the menu
+          <Link className="go" href="/start">
+            Set up your café
           </Link>
         </div>
       </section>

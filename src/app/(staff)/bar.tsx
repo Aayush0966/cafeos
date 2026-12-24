@@ -6,8 +6,10 @@ import { may, ROLE_NAMES, type Role, type Task } from "@/lib/roles";
 import { goToCafe, leave } from "./actions";
 
 const SCREENS: [string, string, Task][] = [
+  ["/manage", "Manage", "team"],
   ["/kitchen", "Kitchen", "cook"],
   ["/cashier", "Cashier", "settle"],
+  ["/history", "History", "settle"],
   ["/ledger", "Ledger", "settle"],
   ["/team", "Team", "team"],
 ];

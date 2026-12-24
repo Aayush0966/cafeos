@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { METHOD_NAMES } from "@/lib/bill";
 import { money } from "@/lib/menu";
@@ -164,6 +165,7 @@ function OneTable({
       </button>
       <header>
         <h2 id="bill-title">Table {table.table}</h2>
+        <Link className="plain" href={"/history?visit="+table.visitId}>Receipt</Link>
         <p>Since {clock(table.openedAt)}</p>
       </header>
 

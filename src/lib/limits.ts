@@ -13,6 +13,7 @@ const MINUTE = 60 * SECOND;
  * loose. The tight ones are per seat, which is one phone.
  */
 const LIMITS = {
+  register: {times: 5, within: 60 * MINUTE},
   /** Scanning a table's code, per address. */
   scan: { times: 120, within: 10 * MINUTE },
   /** Per seat. */
