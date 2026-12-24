@@ -7,6 +7,7 @@ import { hasDatabase } from "../src/lib/database.ts";
 if (process.env.VERCEL_ENV === "preview") {
   if (hasDatabase()) {
     for (const step of [
+      ["generate"],
       ["migrate", "deploy"],
       ["db", "seed"],
     ])
