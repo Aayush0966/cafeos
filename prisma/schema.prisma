@@ -63,6 +63,8 @@ model Restaurant {
   serviceBps Int @default(0)
   plan String @default("Trial")
   billingNote String?
+  /// Kiln and any other practice café. Demo orders stay in this tenant and can be reset.
+  isDemo Boolean @default(false)
   stock StockItem[]
   activity CafeEvent[]
   memberships Membership[]

@@ -13,8 +13,8 @@ export default function Page() {
         No account, or lost your password? Ask the owner or a manager of your café.
       </p>
       <Link href="/recover">Use a recovery code</Link>
-      <Link href="/start">Set up a café</Link>
-      <Link href="/demo">Try the demo</Link>
+      <Link href="/book">Book setup</Link>
+      <Link href="/demo">Try demo</Link>
     </main>
   );
 }

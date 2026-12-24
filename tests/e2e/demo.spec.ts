@@ -1,28 +1,51 @@
-import {test,expect,check} from "./cafe";
+import { add, expect, test } from "./cafe";
 
-test("a visitor can serve a split order without any account",async({page})=>{
- await page.goto("/demo");
- await page.getByLabel("Oat milk").check();
- for(const name of ["Send to kitchen","Accept order","Start preparing","Mark ready","Serve order"]){
-   await page.getByRole("button",{name:new RegExp(name)}).click();
- }
- await page.getByLabel("Split evenly").check();
- await page.getByRole("button",{name:"Record Rs 375"}).click();
- await page.getByRole("button",{name:"Record second share · Rs 375"}).click();
- await expect(page.getByText("Sale recorded")).toBeVisible();
- const chart=page.getByRole("group",{name:"Sales by dish"});
- await chart.getByRole("button",{name:/Almond croissant/}).click();
- await expect(page.locator(".pulse output")).toContainText("Rs 310");
- await page.getByRole("button",{name:"Start over"}).click();
- await expect(page.getByRole("button",{name:"Send to kitchen · Rs 690"})).toBeVisible();
+test("a visitor picks a demo table and places a real order", async ({ page }) => {
+  const table = test.info().project.name === "phone" ? 2 : 1;
+  await page.goto("/demo");
+  await expect(page.getByRole("heading", { name: "Pick a table" })).toBeVisible();
+  await page.getByRole("button", { name: `Table ${table}` }).click();
+  await expect(page).toHaveURL(/\/table$/);
+  await expect(page.getByRole("heading", { name: new RegExp(`Table ${table}`) })).toBeVisible();
+  await page.getByRole("link", { name: "See the menu" }).click();
+  await add(page, "Cappuccino");
+  await page.getByRole("link", { name: /Your order/ }).click();
+  await page.getByRole("button", { name: "Place order" }).click();
+  await expect(page).toHaveURL(/\/table\/orders\//);
+  await page.getByRole("navigation", { name: "Demo" }).getByRole("link", { name: "Kitchen" }).click();
+  const slip = page.locator(".slip", { hasText: `Table ${table}` });
+  await expect(slip).toBeVisible();
+  const isPhone = test.info().project.name === "phone";
+  for (const [button, column] of [
+    ["Accept", "Accepted"],
+    ["Start", "Preparing"],
+    ["Ready", "Ready"],
+    ["Served", ""],
+  ] as const) {
+    await slip.getByRole("button", { name: `${button}: Table ${table}` }).click();
+    if (isPhone && column)
+      await page.getByRole("group", { name: "Column" }).getByText(column).click();
+  }
+  await expect(slip).toBeHidden();
+  await page.getByRole("navigation", { name: "Demo" }).getByRole("link", { name: "Cashier" }).click();
+  await page.getByRole("button", { name: new RegExp(`Table ${table}`) }).click();
+  await page.getByRole("button", { name: "Payment done" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Payment done" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("button", { name: new RegExp(`Close table ${table}`) })).toBeVisible();
 });
 
-test("the demo fits small screens and respects reduced motion",async({page})=>{
- await page.emulateMedia({reducedMotion:"reduce"});
- if(test.info().project.name==="phone")await page.setViewportSize({width:320,height:568});
- await page.goto("/demo");
- await check(page,"Demo menu");
- await page.getByRole("button",{name:/Send to kitchen/}).click();
- await expect(page.getByRole("heading",{name:"In the kitchen"})).toBeVisible();
- expect(await page.evaluate(()=>document.getAnimations().length)).toBe(0);
+test("owner setup stays closed without an invite code", async ({ page }) => {
+  await page.goto("/start");
+  await expect(page.getByRole("heading", { name: "Setup is by invitation" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create café" })).toHaveCount(0);
+  await page.goto("/start?invite=wrong-code");
+  await expect(page.getByRole("heading", { name: "Setup is by invitation" })).toBeVisible();
+});
+
+test("the landing page offers the demo and a setup booking", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Try demo" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Book setup" }).first()).toBeVisible();
+  await expect(page.getByText("Sign up free")).toHaveCount(0);
 });

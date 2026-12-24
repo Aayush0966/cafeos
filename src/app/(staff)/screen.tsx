@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Task } from "@/lib/roles";
 import { cafesOf, type Staff } from "@/lib/staff";
+import { DemoStrip } from "@/app/demo-strip";
 import { Bar } from "./bar";
 import { Waiting } from "./parts";
 import { enter } from "./session";
@@ -22,6 +23,7 @@ async function Inside({
   const staff = await enter(task);
   return (
     <>
+      {staff.cafe.isDemo && <DemoStrip />}
       <Bar
         name={staff.name}
         role={staff.role}

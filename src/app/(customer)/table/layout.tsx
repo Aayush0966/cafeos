@@ -6,6 +6,7 @@ import { Loading } from "./parts";
 import { TableProvider } from "./provider";
 import { mySeat } from "./seat-cookie";
 import { Waiting } from "./waiting";
+import { DemoStrip } from "@/app/demo-strip";
 
 export const metadata: Metadata = {
   title: { default: "Order from your table", template: "%s, order from your table" },
@@ -37,16 +38,19 @@ async function AtTable({ children }: { children: React.ReactNode }) {
       </Notice>
     );
   return (
-    <TableProvider
-      base="/table"
-      cafe={await getMenuFor(seat)}
-      table={{
-        id: seat.tableId,
-        number: seat.table.number,
-        findable: seat.restaurant.latitude !== null && seat.restaurant.longitude !== null,
-      }}
-    >
-      {children}
-    </TableProvider>
+    <>
+      {seat.restaurant.isDemo && <DemoStrip table={seat.table.number} />}
+      <TableProvider
+        base="/table"
+        cafe={await getMenuFor(seat)}
+        table={{
+          id: seat.tableId,
+          number: seat.table.number,
+          findable: seat.restaurant.latitude !== null && seat.restaurant.longitude !== null,
+        }}
+      >
+        {children}
+      </TableProvider>
+    </>
   );
 }

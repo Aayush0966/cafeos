@@ -27,7 +27,7 @@ export default defineConfig({
   webServer: {
     command: `pnpm exec next start -p ${PORT}`,
     url: `http://localhost:${PORT}/t`,
-    env: { DATABASE_URL: url },
+    env: { DATABASE_URL: url, CAFEOS_INVITE_CODE: "test-invite-code" },
     reuseExistingServer: false,
   },
 });

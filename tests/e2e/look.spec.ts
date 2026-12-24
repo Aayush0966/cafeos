@@ -54,9 +54,9 @@ test("staff screens", async ({ cafe }) => {
   await page.goto("/cashier");
   await page.getByRole("button", { name: /Table 4/ }).click();
   await check(page, "Table");
-  await page.getByRole("button", { name: "Take a payment" }).click();
+  await page.getByRole("button", { name: "Payment done" }).click();
   await check(page, "Payment");
-  await page.getByRole("button", { name: /^Record/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Payment done" }).click();
   await page.goto("/ledger");
   await check(page, "Ledger");
   await page.goto("/team");

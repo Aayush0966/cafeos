@@ -5,15 +5,17 @@ architecture: see `CafeOS_Project_Context.md`.
 
 ## Try it
 
-Open `/demo` from the landing page. A visitor can change a sample
-order, run the kitchen ticket, split the payment and inspect the result.
-The demo uses local component state. It never opens a table, asks for location,
-creates a staff session or submits a charge. Start over or reload to clear it.
+Open `/demo` from the landing page. A visitor picks a table at Kiln Coffee
+House, then uses the real guest menu, kitchen board and cashier. Demo orders
+live only on that demo tenant and can be reset. They do not appear in a real
+café’s reports.
 
 ## Run a café
 
-1. Open `/start` with a new email address. Choose a unique menu slug, an owner
+1. Owner setup is invite-only. Set `CAFEOS_INVITE_CODE`, then open
+   `/start?invite=…` with that code. Choose a unique menu slug, an owner
    password and the number of tables. Sign in at `/staff` on other devices.
+   Public visitors use **Book setup** instead of creating a café themselves.
 2. In Manage → Menu, add categories, optional modifier groups and dishes. A
    modifier line is `name | extra rupees | hint`. Use `*` for a default or
    `!` for an unavailable choice. Photos can use HTTPS or a square WebP made
@@ -48,7 +50,8 @@ Set `CAFEOS_OPERATOR_ID` to the immutable User ID of a trusted existing owner
 to enable `/platform`. Leaving it unset disables the page. Do not use an email
 address or a restaurant ID. The page tracks usage, manual billing status and
 private billing notes. It does not collect subscription payments or enforce
-entitlements. Public registration does not verify ownership of the email address.
+entitlements. Owner signup needs `CAFEOS_INVITE_CODE` and does not verify
+ownership of the email address.
 
 The two December 24 migrations are additive. Back up production and test a
 restore before applying them. Run `pnpm db:deploy` against the intended
@@ -208,6 +211,7 @@ On Vercel, set:
 | `DATABASE_URL` | Production | The café's database |
 | `PREVIEW_DATABASE_URL` | Preview | A different database, such as a Neon branch |
 | `CRON_SECRET` | Production | Long random text; without it nothing is erased |
+| `CAFEOS_INVITE_CODE` | Production and preview | Invite code for `/start`. Leave unset to keep owner signup closed |
 
 Previews never open `DATABASE_URL`. Their build brings their own database up to date
 and adds the sample café. Without `PREVIEW_DATABASE_URL` they build, but have no
@@ -230,6 +234,9 @@ GitHub runs all of them on every pull request (`.github/workflows/ci.yml`).
 ## Routes
 
 - `/`: marketing landing page
+- `/demo`: pick a Kiln table and run the real order flow
+- `/book`: contact page for a manual setup
+- `/start`: owner setup, invite code required
 - `/menu/[cafe]`: a café's menu for anyone to read (`/menu` opens the sample café's)
 - `/t/[token]`: what a table's QR code opens; it leads to `/table`
 - `/table`: guest ordering, for phones with a seat

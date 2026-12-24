@@ -42,7 +42,7 @@ test("an order goes from the table to the kitchen to the till", async ({ cafe })
   await cashier.getByRole("button", { name: /Table 4/ }).click();
   await cashier.getByRole("button", { name: "eSewa, Rs 570" }).click();
   await cashier.getByLabel("Transaction code").fill("0ab12c");
-  await cashier.getByRole("button", { name: "Record Rs 570" }).click();
+  await cashier.getByRole("dialog").getByRole("button", { name: "Payment done" }).click();
   await expect(cashier.getByText("Still to pay").locator("..")).toContainText("Rs 570");
   await expect(guest.locator(".payers")).toContainText("Paid by eSewa");
   await expect(guest.getByText("Left to pay", { exact: true }).locator("..")).toContainText(
@@ -50,17 +50,17 @@ test("an order goes from the table to the kitchen to the till", async ({ cafe })
   );
 
   // The same code can't pay for the other half.
-  await cashier.getByRole("button", { name: "Take a payment" }).click();
+  await cashier.getByRole("button", { name: "Payment done" }).click();
   const till = cashier.getByRole("dialog");
   await till.getByText("Khalti").click();
   await till.getByText("eSewa").click();
   await till.getByLabel("Transaction code").fill("0AB12C");
-  await till.getByRole("button", { name: "Record Rs 570" }).click();
+  await till.getByRole("button", { name: "Payment done" }).click();
   await expect(till.getByRole("alert")).toContainText("already in the ledger");
   await till.getByText("Cash", { exact: true }).click();
   await till.getByRole("button", { name: "Rs 1,000" }).click();
   await expect(till.locator(".change")).toHaveText("Change Rs 430");
-  await till.getByRole("button", { name: "Record Rs 570" }).click();
+  await till.getByRole("button", { name: "Payment done" }).click();
   await cashier.getByRole("button", { name: "Close table 4" }).click();
   await expect(cashier.getByText("No open tables")).toBeVisible();
   await expect(heading).toHaveText("All settled");

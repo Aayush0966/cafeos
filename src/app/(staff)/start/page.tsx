@@ -1,18 +1,38 @@
-"use client";
+import { Suspense } from "react";
 import Link from "next/link";
-import {useActionState,useState,startTransition} from "react";
-import {register} from "./action";
-export default function Start(){
- const [issue,send,busy]=useActionState(register,null);
- const [slug,set]=useState("");
- return <main className="door"><Link href="/">CafeOS</Link><h1>Set up your café</h1>
- <form onSubmit={e=>{e.preventDefault(); const data=new FormData(e.currentTarget); startTransition(()=>send(data))}}>
- <label>Café name<input name="name" required maxLength={80} onChange={e=>set(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60))}/></label>
- <label>Menu address<input name="slug" value={slug} required maxLength={60} onChange={e=>set(e.target.value)}/><small className="small">/menu/{slug}</small></label>
- <label>Number of tables<input type="number" name="tables" min="1" max="80" required defaultValue="4"/></label>
- <label>Your name<input name="owner" autoComplete="name" maxLength={80} required/></label>
- <label>Email<input name="email" autoComplete="email" type="email" required/></label>
- <label>Password · at least 10 characters<input name="password" type="password" autoComplete="new-password" minLength={10} maxLength={200} required/></label>
- <p role="alert" className="problem">{issue}</p><button className="do" disabled={busy}>{busy?"Setting up…":"Create café"}</button></form>
- <Link href="/sign-in">Already have an account? Sign in</Link></main>
+import { inviteConfigured, inviteMatches } from "@/lib/invite";
+import { Waiting } from "../parts";
+import { StartForm } from "./form";
+
+export default function Start({
+  searchParams,
+}: {
+  searchParams: Promise<{ invite?: string }>;
+}) {
+  return (
+    <Suspense fallback={<Waiting />}>
+      <Gate searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Gate({ searchParams }: { searchParams: Promise<{ invite?: string }> }) {
+  const { invite } = await searchParams;
+  const code = typeof invite === "string" ? invite : "";
+  if (!inviteConfigured() || !inviteMatches(code))
+    return (
+      <main className="door">
+        <Link href="/">CafeOS</Link>
+        <h1>Setup is by invitation</h1>
+        <p>
+          Owner signup is closed. CafeOS is set up with each café, and /start
+          only opens with a valid invite code.
+        </p>
+        <Link className="do" href="/book">
+          Book setup
+        </Link>
+        <Link href="/demo">Try demo</Link>
+      </main>
+    );
+  return <StartForm invite={code} />;
 }
