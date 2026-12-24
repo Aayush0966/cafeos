@@ -70,9 +70,10 @@ export async function addMember(
           ? known
           : await tx.user.update({
               where: { id: known.id },
-              data: { name, passwordHash, mustChoose: true },
+              data: { name, passwordHash, recoveryHash:null, mustChoose: true },
             });
       await tx.membership.create({ data: { userId: user.id, restaurantId, role } });
+      await tx.cafeEvent.create({data:{actorId:staff.userId,restaurantId,action:"Joined team",detail:name+" · "+role}});
       return { password: keeps ? null : password };
     });
   } catch (error) {
@@ -102,7 +103,10 @@ export async function setRole(
   const member = await findMember(staff, id);
   if (!member) return "gone";
   if (!isRole(role) || !mayGive(staff.role, role)) return "refused";
-  await prisma.membership.update({ where: { id: member.id }, data: { role } });
+  await prisma.$transaction([
+    prisma.membership.update({where:{id:member.id,role:member.role,restaurantId:staff.restaurantId},data:{role}}),
+    prisma.cafeEvent.create({data:{actorId:staff.userId,restaurantId:staff.restaurantId,action:"Role changed",detail:member.userId+" · "+member.role+" → "+role}}),
+  ]);
   return null;
 }
 
@@ -110,7 +114,10 @@ export async function setRole(
 export async function removeMember(staff: Staff, id: unknown): Promise<TeamProblem | null> {
   const member = await findMember(staff, id);
   if (!member) return "gone";
-  await prisma.membership.delete({ where: { id: member.id } });
+  await prisma.$transaction([
+    prisma.membership.delete({where:{id:member.id,role:member.role,restaurantId:staff.restaurantId}}),
+    prisma.cafeEvent.create({data:{actorId:staff.userId,restaurantId:staff.restaurantId,action:"Left team",detail:member.userId}}),
+  ]);
   return null;
 }
 
@@ -126,7 +133,7 @@ export async function resetPassword(
   await prisma.$transaction([
     prisma.user.update({
       where: { id: member.userId },
-      data: { passwordHash: await hashPassword(password), mustChoose: true },
+      data: { passwordHash: await hashPassword(password), recoveryHash:null, mustChoose: true },
     }),
     prisma.staffSession.deleteMany({ where: { membershipId: member.id } }),
   ]);

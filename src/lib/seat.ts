@@ -27,7 +27,7 @@ const isKey = (value: unknown): value is string =>
 
 const seatInclude = {
   table: { select: { number: true } },
-  restaurant: { select: { timezone: true, latitude: true, longitude: true } },
+  restaurant: { select: { timezone: true, latitude: true, longitude: true, isDemo: true } },
 } satisfies Prisma.SeatInclude;
 export type Seat = Prisma.SeatGetPayload<{ include: typeof seatInclude }>;
 
@@ -80,7 +80,7 @@ async function isOver(tx: Prisma.TransactionClient, seat: Seat) {
 export async function takeSeat(token: string, held: string | undefined) {
   if (!/^[\w-]{1,64}$/.test(token)) return null;
   const table = await prisma.cafeTable.findFirst({
-    where: { qrToken: token, isActive: true },
+    where: { qrToken: token, isActive: true, number:{gt:0} },
     select: { id: true, restaurantId: true },
   });
   if (!table) return null;

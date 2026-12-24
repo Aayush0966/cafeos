@@ -1,5 +1,6 @@
 "use client";
 
+import {placeName} from "@/lib/receipt";
 import { useState } from "react";
 import { hasReference, METHOD_NAMES, METHODS, type Method } from "@/lib/bill";
 import { money } from "@/lib/menu";
@@ -50,7 +51,6 @@ export function TakePayment({
   );
   const [typed, setTyped] = useState(rupees(table.owed.remaining));
   const [given, setGiven] = useState("");
-  const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -60,7 +60,7 @@ export function TakePayment({
 
   return (
     <Dialog
-      title={request ? `${request.who}, table ${table.table}` : `Table ${table.table}`}
+      title={request ? `${request.who}, ${placeName(table.table).toLowerCase()}` : placeName(table.table)}
       onClose={onClose}
     >
       <form
@@ -74,7 +74,7 @@ export function TakePayment({
               requestId: request?.id ?? null,
               amount,
               method,
-              reference: hasReference(method) ? reference : null,
+              reference: null,
               tendered,
               key,
             });
@@ -117,23 +117,10 @@ export function TakePayment({
           ))}
         </fieldset>
         {hasReference(method) ? (
-          <label>
-            Transaction code
-            <input
-              required
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={40}
-              value={reference}
-              onChange={(event) => setReference(event.target.value)}
-              aria-describedby="code-help"
-            />
-            <small id="code-help">
-              See that the money has arrived in the café’s own {METHOD_NAMES[method]} first, and
-              copy the code from there.
-            </small>
-          </label>
+          <p className="small">
+            {METHOD_NAMES[method]} marks the payment done when the wallet confirms. Guests can pay
+            it from their bill.
+          </p>
         ) : (
           <div className="cash">
             <label>
@@ -171,7 +158,7 @@ export function TakePayment({
           {tooMuch ? "That’s more than the table still owes." : problem}
         </p>
         <button className="do" disabled={busy || amount === null || tooMuch}>
-          {busy ? "Recording" : amount === null ? "Record payment" : `Record ${money(amount)}`}
+          {busy ? "Recording" : "Payment done"}
         </button>
       </form>
     </Dialog>

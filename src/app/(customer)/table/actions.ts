@@ -6,6 +6,7 @@ import {
   menuTag,
   readTable,
   requestBill,
+  settleWallet,
   type OrderProblem,
 } from "@/lib/guest";
 import { isAllowed } from "@/lib/limits";
@@ -35,6 +36,13 @@ export async function askForBill(input: unknown) {
   const seat = await mySeat();
   if (!seat) return { result: "gone" as const, view: null };
   const result = (await isAllowed("bill", seat.id)) ? await requestBill(seat, input) : "wait";
+  return { result, view: await readTable(seat) };
+}
+
+export async function finishWalletPay() {
+  const seat = await mySeat();
+  if (!seat) return { result: "gone" as const, view: null };
+  const result = (await isAllowed("bill", seat.id)) ? await settleWallet(seat) : "wait";
   return { result, view: await readTable(seat) };
 }
 

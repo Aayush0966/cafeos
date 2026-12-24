@@ -102,6 +102,7 @@ test("visitors are counted on the landing page and nowhere else", async ({ cafe 
   await page.goto(`/menu/${cafe.slug}`);
   expect(await counted()).toBe(false);
   await page.getByRole("link", { name: "About CafeOS" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await expect.poll(counted).toBe(true);
   await page.goBack();
   await expect(page.locator(".row").first()).toBeVisible();

@@ -69,6 +69,7 @@ async function addCafe() {
       data: {
         name: "Kiln Coffee House",
         slug,
+        isDemo: true,
         priceNote: "Tax and service are already included.",
         // Each table gets a random link of its own; see `pnpm cafe cards`.
         tables: { create: Array.from({ length: 8 }, (_, i) => ({ number: i + 1 })) },
@@ -157,6 +158,7 @@ async function addTraits(restaurantId: string) {
 try {
   const cafe = await prisma.restaurant.findUnique({ where: { slug } });
   if (cafe) {
+    if (!cafe.isDemo) await prisma.restaurant.update({ where: { id: cafe.id }, data: { isDemo: true } });
     const added = await addPictures(cafe.id);
     const marked = await addTraits(cafe.id);
     console.log(

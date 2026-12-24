@@ -112,6 +112,11 @@ async function cancelOrder(staff: Staff, id: string, from: Status): Promise<Move
       data: { status: "CANCELLED", cancelledAt: new Date() },
     });
     if (!count) return "moved";
+    const used=await tx.stockUse.findMany({where:{orderId:id},orderBy:{stockId:"asc"}});
+    for(const part of used){
+      await tx.stockItem.update({where:{id:part.stockId,restaurantId},data:{quantity:{increment:part.quantity}}});
+    }
+    await tx.cafeEvent.create({data:{actorId:staff.userId,restaurantId,action:"Cancelled order",detail:id}});
     await dropFromRequests(tx, id);
     return null;
   });

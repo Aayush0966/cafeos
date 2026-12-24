@@ -19,7 +19,7 @@ const sessionInclude = {
   membership: {
     include: {
       user: { select: { id: true, name: true, email: true, mustChoose: true } },
-      restaurant: { select: { id: true, name: true, slug: true, timezone: true } },
+      restaurant: { select: { id: true, name: true, slug: true, timezone: true, isDemo: true } },
     },
   },
 } satisfies Prisma.StaffSessionInclude;
@@ -32,7 +32,7 @@ export type Staff = {
   email: string;
   role: Role;
   restaurantId: string;
-  cafe: { name: string; slug: string; timezone: string };
+  cafe: { name: string; slug: string; timezone: string; isDemo: boolean };
   /** Signed in with a password someone else made, and has to choose one first. */
   mustChoose: boolean;
 };
@@ -120,6 +120,19 @@ export async function signIn(
 export const signOut = ({ sessionId }: Staff) =>
   prisma.staffSession.deleteMany({ where: { id: sessionId } });
 
+/** Opens a staff session without a password. Used only for the public demo café. */
+export async function openSession(membershipId: string) {
+  const key = newKey();
+  await prisma.staffSession.create({
+    data: {
+      keyHash: hash(key),
+      membershipId,
+      expiresAt: new Date(Date.now() + SHIFT),
+    },
+  });
+  return key;
+}
+
 export type PasswordProblem = "wrong" | "short" | "same" | "wait";
 /** Changes someone's own password, and signs them out everywhere else. */
 export async function choosePassword(
@@ -136,7 +149,7 @@ export async function choosePassword(
   await prisma.$transaction([
     prisma.user.update({
       where: { id: staff.userId },
-      data: { passwordHash: await hashPassword(next), mustChoose: false },
+      data: { passwordHash: await hashPassword(next), recoveryHash:null, mustChoose: false },
     }),
     prisma.staffSession.deleteMany({
       where: { membership: { userId: staff.userId }, id: { not: staff.sessionId } },
@@ -166,4 +179,41 @@ export async function switchCafe(staff: Staff, membershipId: unknown) {
       where: { id: staff.sessionId },
       data: { membershipId: to.id },
     });
+}
+
+/** A staff member can store one offline recovery code. Issue it only after
+ * checking the current password. A replacement supersedes the previous one. */
+export async function makeRecovery(staff:Staff,password:unknown){
+  if(staff.mustChoose||typeof password!=="string"||password.length>MAX_PASSWORD)return null;
+  if(!await isAllowed("signInTo",staff.email))return null;
+  const user=await prisma.user.findUniqueOrThrow({where:{id:staff.userId}});
+  if(!await isPassword(password,user.passwordHash))return null;
+  const code=newKey();
+  const {count}=await prisma.user.updateMany({
+    where:{id:user.id,passwordHash:user.passwordHash,mustChoose:false},
+    data:{recoveryHash:hash(code)},
+  });
+  return count===1?code:null;
+}
+
+export async function recoverAccount(address:string,emailInput:unknown,code:unknown,password:unknown){
+  if(!await isAllowed("recover",address))return false;
+  const email=cleanEmail(emailInput);
+  if(!email||typeof code!=="string"||!isKey(code.trim())||typeof password!=="string"||
+    password.trim().length<MIN_PASSWORD||password.length>MAX_PASSWORD||password.toLowerCase()===email)return false;
+  const recoveryHash=hash(code.trim());
+  const user=await prisma.user.findFirst({
+    where:{email,recoveryHash,mustChoose:false,memberships:{some:{}}},
+    select:{id:true},
+  });
+  if(!user)return false;
+  const passwordHash=await hashPassword(password);
+  return prisma.$transaction(async tx=>{
+    const {count}=await tx.user.updateMany({
+      where:{id:user.id,recoveryHash},data:{passwordHash,recoveryHash:null},
+    });
+    if(!count)return false;
+    await tx.staffSession.deleteMany({where:{membership:{userId:user.id}}});
+    return true;
+  });
 }

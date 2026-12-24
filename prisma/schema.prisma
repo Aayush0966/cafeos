@@ -59,6 +59,14 @@ model Restaurant {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  taxBps Int @default(0)
+  serviceBps Int @default(0)
+  plan String @default("Trial")
+  billingNote String?
+  /// Kiln and any other practice café. Demo orders stay in this tenant and can be reset.
+  isDemo Boolean @default(false)
+  stock StockItem[]
+  activity CafeEvent[]
   memberships Membership[]
   tables      CafeTable[]
   categories  MenuCategory[]
@@ -75,6 +83,7 @@ model User {
   email        String       @unique
   name         String?
   passwordHash String?
+  recoveryHash String? @unique
   /// Someone else made the password, so its owner has to choose a new one first.
   mustChoose   Boolean      @default(false)
   createdAt    DateTime     @default(now())
@@ -180,6 +189,7 @@ model MenuItem {
   category     MenuCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   modifiers    MenuItemModifier[]
   orderItems   OrderItem[]
+  recipe RecipePart[]
 
   @@index([restaurantId])
 }
@@ -261,6 +271,9 @@ model Order {
   clientKey    String?     @unique
   status       OrderStatus @default(PLACED)
   note         String?
+  taxBps Int @default(0)
+  serviceBps Int @default(0)
+  discountBps Int @default(0)
   totalPaisa   Int         @default(0)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
@@ -275,6 +288,7 @@ model Order {
   table        CafeTable?  @relation(fields: [tableId], references: [id], onDelete: SetNull)
   visit        Visit?      @relation(fields: [visitId], references: [id], onDelete: SetNull)
   items        OrderItem[]
+  usage        StockUse[]
 
   @@index([restaurantId, status])
   @@index([visitId])
@@ -389,4 +403,45 @@ model RateLimit {
   resetsAt DateTime
 
   @@index([resetsAt])
+}
+
+model StockItem {
+  id String @id @default(cuid())
+  restaurantId String
+  restaurant Restaurant @relation(fields:[restaurantId],references:[id],onDelete:Cascade)
+  name String
+  unit String
+  quantity Int
+  minimum Int
+  recipe RecipePart[]
+  usage StockUse[]
+  @@unique([restaurantId,name])
+}
+
+model CafeEvent {
+  id String @id @default(cuid())
+  restaurantId String
+  restaurant Restaurant @relation(fields:[restaurantId],references:[id],onDelete:Cascade)
+  actorId String
+  action String
+  detail String
+  createdAt DateTime @default(now())
+  @@index([restaurantId,createdAt])
+}
+
+model RecipePart {
+  itemId String
+  stockId String
+  quantity Int
+  item MenuItem @relation(fields:[itemId],references:[id],onDelete:Cascade)
+  stock StockItem @relation(fields:[stockId],references:[id],onDelete:Restrict)
+  @@id([itemId,stockId])
+}
+model StockUse {
+  orderId String
+  stockId String
+  quantity Int
+  order Order @relation(fields:[orderId],references:[id],onDelete:Cascade)
+  stock StockItem @relation(fields:[stockId],references:[id],onDelete:Restrict)
+  @@id([orderId,stockId])
 }

@@ -3,9 +3,64 @@
 Multi-tenant cafe and restaurant management SaaS. Product direction and
 architecture: see `CafeOS_Project_Context.md`.
 
-Status: the landing page, guest ordering, and the staff screens (kitchen, cashier,
-ledger, team) are built. The menu, prices and tables are still edited in the
-database.
+## Try it
+
+Open `/demo` from the landing page. A visitor picks a table at Kiln Coffee
+House, then uses the real guest menu, kitchen board and cashier. Demo orders
+live only on that demo tenant and can be reset. They do not appear in a real
+café’s reports. eSewa and Khalti settle from the guest bill. Cash is recorded
+at the cashier.
+
+## Run a café
+
+1. Owner setup is invite-only. Set `CAFEOS_INVITE_CODE`, then open
+   `/start?invite=…` with that code. Choose a unique menu slug, an owner
+   password and the number of tables. Sign in at `/staff` on other devices.
+   Public visitors use **Book setup** instead of creating a café themselves.
+2. In Manage → Menu, add categories, optional modifier groups and dishes. A
+   modifier line is `name | extra rupees | hint`. Use `*` for a default or
+   `!` for an unavailable choice. Photos can use HTTPS or a square WebP made
+   in the browser. Uploaded photos are limited to 200,000 encoded characters.
+3. In Stock, enter ingredients in whole units such as grams. In each dish's
+   recipe, set the amount used per serving. Orders deduct the stored recipe
+   once, even on retries. Cancelling restores the original amounts. Counts
+   can go negative to show shortages. They do not automatically mark food
+   sold out. A kitchen user can do that on the board.
+4. In Settings, confirm the time zone, ordering radius and receipt rates.
+   Both rates use the same base and are included in menu prices. Changing
+   rates only affects future orders. No coordinates means guests must use
+   the rotating code from the cashier screen.
+5. Open Tables **on the permanent café host** to download or print the cards.
+   Archive and restore instead of deleting historical tables. Replacing a QR
+   invalidates old links and seats. Close the current visit first.
+6. Add staff in Team. A user can generate a single-use recovery code by
+   confirming their password on the change-password screen. Store it offline.
+   A password change invalidates it. Use `/recover` if necessary.
+7. Cashiers can take orders in `/pos`. Pick a table or one of 12 reusable
+   walk-in numbers. An open number adds to the current party. Managers and
+   owners can discount new counter orders. The unit price rounds to paisa.
+8. Open a table receipt from Cashier or History. The print dialog also lets
+   you save a PDF on supported devices. Reports use local café dates, include
+   reversals in collections and exclude cancelled tickets from sales. Order
+   search filters the list and CSV. Summary totals cover the selected period.
+   The list shows the latest 100 matches, the export includes all matches.
+
+## Operator access and deployment
+
+Set `CAFEOS_OPERATOR_ID` to the immutable User ID of a trusted existing owner
+to enable `/platform`. Leaving it unset disables the page. Do not use an email
+address or a restaurant ID. The page tracks usage, manual billing status and
+private billing notes. It does not collect subscription payments or enforce
+entitlements. Owner signup needs `CAFEOS_INVITE_CODE` and does not verify
+ownership of the email address.
+
+The two December 24 migrations are additive. Back up production and test a
+restore before applying them. Run `pnpm db:deploy` against the intended
+database **before** rolling out the new app. The preview build only migrates
+a separately configured preview database. A passing build alone does not
+verify database access. Smoke-test `/demo` signed out, then use a test café
+to verify setup, an order, payment, receipt and stock. To roll back the app,
+keep the additive tables and fields until the stored data has been reviewed.
 
 ## Stack
 
@@ -112,7 +167,7 @@ How it works:
 
 ## Staff
 
-Add the café's first owner, who is shown a password to sign in with at `/staff`:
+For a pre-existing café without an owner, the CLI can issue a first password for `/staff`:
 
 ```bash
 pnpm cafe owner you@mail.com "Your name"
@@ -131,9 +186,11 @@ They add everyone else at `/team`.
   `team.ts` checks them itself and only ever looks inside the person's own café.
 - A sign-in lasts 16 hours. Passwords are kept as scrypt hashes, and sessions as
   hashes of the key in the cookie.
-- **CafeOS doesn't move any money.** The café takes cash, or a transfer to its own
-  eSewa or Khalti, and the cashier records it. A transfer needs its transaction code,
-  and a code can only be used once.
+- **Cash is recorded by the cashier.** eSewa and Khalti open a wallet payment on
+  the guest’s bill. When the wallet confirms, CafeOS marks that payment done and
+  writes the wallet reference in the ledger. Live wallet callbacks will use the
+  same step. Until those credentials are connected, the confirmation is simulated
+  so the café can see the finished flow. A wallet reference can only be used once.
 - The ledger is never edited. Undoing a payment adds a second row that takes it back,
   with a name and a reason.
 
@@ -157,6 +214,7 @@ On Vercel, set:
 | `DATABASE_URL` | Production | The café's database |
 | `PREVIEW_DATABASE_URL` | Preview | A different database, such as a Neon branch |
 | `CRON_SECRET` | Production | Long random text; without it nothing is erased |
+| `CAFEOS_INVITE_CODE` | Production and preview | Invite code for `/start`. Leave unset to keep owner signup closed |
 
 Previews never open `DATABASE_URL`. Their build brings their own database up to date
 and adds the sample café. Without `PREVIEW_DATABASE_URL` they build, but have no
@@ -179,6 +237,9 @@ GitHub runs all of them on every pull request (`.github/workflows/ci.yml`).
 ## Routes
 
 - `/`: marketing landing page
+- `/demo`: pick a Kiln table and run the real order flow
+- `/book`: contact page for a manual setup
+- `/start`: owner setup, invite code required
 - `/menu/[cafe]`: a café's menu for anyone to read (`/menu` opens the sample café's)
 - `/t/[token]`: what a table's QR code opens; it leads to `/table`
 - `/table`: guest ordering, for phones with a seat

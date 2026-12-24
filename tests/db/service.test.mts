@@ -218,7 +218,7 @@ test("nobody pays more than is owed, twice, or with a code already used", async 
   );
   assert.equal(
     await takePayment(cashier, pay({ visitId: a.visitId, amount: 1000, method: "KHALTI" })),
-    "reference",
+    null,
   );
   assert.equal(
     await takePayment(
@@ -347,4 +347,33 @@ test("an order sent twice is saved once", async () => {
   const key = randomUUID();
   const sent = await Promise.all([1, 2, 3].map(() => guest.order(1, 0, { key })));
   assert.equal(new Set(sent.map(orderId)).size, 1);
+});
+
+test("an abandoned unpaid visit stays in its original day's ledger",async()=>{
+ const cafe=await openCafe();
+ const manager=await cafe.staff("MANAGER");
+ const first=await cafe.sit();
+ orderId(await first.order(1));
+ const [old]=(await readTill(manager)).tables;
+ const lastOrderAt=new Date(Date.now()-9*3600000);
+ await prisma.visit.update({where:{id:old.visitId},data:{lastOrderAt,openedAt:lastOrderAt}});
+ const second=await cafe.sit();
+ orderId(await second.order(2));
+ const day=new Intl.DateTimeFormat("en-CA",{dateStyle:"short",timeZone:cafe.timezone}).format(lastOrderAt);
+ const ledger=await readLedger(manager,day);
+ assert.equal(ledger.unpaid[0]?.amount,15000);
+ assert.equal((await readTable(await second.seat())).visit?.owed.total,30000);
+});
+test("reversal on a reused table does not charge the next party or disappear",async()=>{
+ const cafe=await openCafe();
+ const manager=await cafe.staff("MANAGER");
+ orderId(await (await cafe.sit()).order(1));
+ const [old]=(await readTill(manager)).tables;
+ assert.equal(await takePayment(manager,pay({visitId:old.visitId,amount:15000})),null);
+ const [entry]=(await readLedger(manager,null)).entries;
+ await closeVisit(manager,{visitId:old.visitId,reason:null});
+ orderId(await (await cafe.sit()).order(2));
+ assert.equal(await undoPayment(manager,{id:entry.id,reason:"Wrong till"}),null);
+ assert.equal((await readTill(manager)).tables[0].owed.remaining,30000);
+ assert.equal((await readLedger(manager,null)).unpaid[0]?.amount,15000);
 });

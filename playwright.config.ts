@@ -12,6 +12,7 @@ const PORT = 3210;
 /** Runs against a real build, so do `pnpm build` first. */
 export default defineConfig({
   testDir: "tests/e2e",
+  globalSetup: "./tests/e2e/setup.mts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -27,7 +28,7 @@ export default defineConfig({
   webServer: {
     command: `pnpm exec next start -p ${PORT}`,
     url: `http://localhost:${PORT}/t`,
-    env: { DATABASE_URL: url },
+    env: { DATABASE_URL: url, CAFEOS_INVITE_CODE: "test-invite-code" },
     reuseExistingServer: false,
   },
 });

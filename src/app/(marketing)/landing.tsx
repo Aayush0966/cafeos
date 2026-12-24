@@ -112,6 +112,9 @@ export default function Landing() {
               {name}
             </button>
           ))}
+          <Link href="/demo">Try demo</Link>
+          <Link href="/book">Book setup</Link>
+          <Link href="/staff">Staff sign in</Link>
           <button onClick={() => go(0)}>Back to top</button>
           <p className="soft">
             Café and restaurant OS. The café and the figures on this page are

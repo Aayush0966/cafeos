@@ -34,7 +34,7 @@ const prisma = new PrismaClient({
 });
 const cafe = await prisma.restaurant.findUnique({
   where: { slug },
-  include: { tables: { where: { isActive: true }, orderBy: { number: "asc" } } },
+  include: { tables: { where: { isActive: true, number:{gt:0} }, orderBy: { number: "asc" } } },
 });
 if (!cafe) stop(`There is no café called "${slug}" in this database.`);
 const { id, name, tables, counterKey } = cafe!;
@@ -123,7 +123,7 @@ if (command === "owner") {
   const known = await prisma.user.findUnique({ where: { email }, include: { memberships: true } });
   if (known?.memberships.some((other) => other.restaurantId !== id))
     stop(`${email} already works at another café, so their password stays theirs. Add them at /team.`);
-  const fresh = { name: extra, passwordHash: await hashPassword(password), mustChoose: true };
+  const fresh = { name: extra, recoveryHash:null, passwordHash: await hashPassword(password), mustChoose: true };
   const user = await prisma.user.upsert({
     where: { email },
     create: { email, ...fresh },

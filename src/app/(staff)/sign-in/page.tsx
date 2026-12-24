@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { SignIn } from "./form";
 
@@ -11,6 +12,9 @@ export default function Page() {
       <p className="small">
         No account, or lost your password? Ask the owner or a manager of your café.
       </p>
+      <Link href="/recover">Use a recovery code</Link>
+      <Link href="/book">Book setup</Link>
+      <Link href="/demo">Try demo</Link>
     </main>
   );
 }
