@@ -1,3 +1,4 @@
+import {Code} from "./code";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -32,6 +33,7 @@ async function Choose() {
         first={staff.mustChoose}
         back={staff.mustChoose ? null : home(staff.role)}
       />
+      {!staff.mustChoose&&<Code/>}
     </main>
   );
 }

@@ -2,13 +2,13 @@
 import {useState,useEffect,useTransition,type ReactNode} from "react";
 import Image from "next/image";
 import qr from "qrcode-generator";
-import type {Restaurant,MenuItem,MenuCategory,MenuItemModifier,ModifierGroup,ModifierOption,CafeTable,StockItem} from "@prisma/client";
+import type {Restaurant,RecipePart,MenuItem,MenuCategory,MenuItemModifier,ModifierGroup,ModifierOption,CafeTable,StockItem} from "@prisma/client";
 import {dishImage,money} from "@/lib/menu";
 import {Dialog} from "../parts";
 import {save} from "./action";
 
 type Cafe=Pick<Restaurant,"id"|"name"|"slug"|"priceNote"|"timezone"|"latitude"|"longitude"|"radiusMetres"|"taxBps"|"serviceBps"|"plan">&{
- categories:MenuCategory[],items:(MenuItem&{modifiers:MenuItemModifier[]})[],modifiers:(ModifierGroup&{options:ModifierOption[]})[],
+ categories:MenuCategory[],items:(MenuItem&{recipe:RecipePart[];modifiers:MenuItemModifier[]})[],modifiers:(ModifierGroup&{options:ModifierOption[]})[],
  tables:Pick<CafeTable,"id"|"number"|"label"|"qrToken"|"isActive">[],stock:StockItem[]
 };
 type Entry={type:string;id?:string};
@@ -72,10 +72,10 @@ export function Desk({cafe:c,tab}:{cafe:Cafe;tab:string}){
  <label>Find a dish<input type="search" value={query} onChange={e=>search(e.target.value)}/></label>
  {c.items.filter(d=>d.name.toLowerCase().includes(query.toLowerCase())).map(d=>{
  const image=dishImage(d.name,d.imageUrl);
- return <div className="work-row" key={d.id}><div className="cluster">{image&&<Image width={64} height={64} unoptimized src={image} alt=""/>}<span>{d.name}<small>{c.categories.find(x=>x.id===d.categoryId)?.name??"More"} · {money(d.pricePaisa)}{!d.isAvailable&&" · Sold out"}</small></span></div><div className="cluster">{button("Edit","dish",d.id)}{button("Remove","remove dish",d.id)}</div></div>})}
+ return <div className="work-row" key={d.id}><div className="cluster">{image&&<Image width={64} height={64} unoptimized src={image} alt=""/>}<span><strong>{d.name}</strong><small>{c.categories.find(x=>x.id===d.categoryId)?.name??"More"} · {money(d.pricePaisa)}{!d.isAvailable&&" · Sold out"}</small></span></div><div className="cluster">{button("Edit","dish",d.id)}{button("Remove","remove dish",d.id)}</div></div>})}
  {!c.items.length&&<p>Your menu is empty. Add a dish to open for orders.</p>}
  </>}
- {tab==="Stock"&&<><div className="cluster">{button("Add ingredient","stock",undefined,true)}<p>Manual counts · Update after each stock check.</p></div>
+ {tab==="Stock"&&<><div className="cluster">{button("Add ingredient","stock",undefined,true)}<p>Recipes deduct stock when ordered. Cancellations restore it.</p></div>
  {c.stock.map(s=><div key={s.id} className="work-row"><span>{s.name} · {s.quantity} {s.unit}<small className={s.quantity<=s.minimum?"problem":""}>{s.quantity<=s.minimum?"Restock · ":""}Minimum {s.minimum}</small></span><div className="cluster">{button("Update","stock",s.id)}{button("Remove","remove stock",s.id)}</div></div>)}</>}
  {tab==="Tables"&&<>
  <div className="cluster">{button("Add table","table",undefined,true)}<button className="plain" onClick={()=>window.print()}>Print cards</button></div>
@@ -100,12 +100,15 @@ export function Desk({cafe:c,tab}:{cafe:Cafe;tab:string}){
  <label className="checkline"><input name="available" type="checkbox" defaultChecked={dish?.isAvailable??true}/>Available</label>
  <label className="checkline"><input name="veg" type="checkbox" defaultChecked={dish?.isVeg}/>Vegetarian</label>
  <label className="checkline"><input name="spicy" type="checkbox" defaultChecked={dish?.isSpicy}/>Spicy</label>
+ {c.stock.length>0&&<details><summary>Recipe per serving</summary>
+ <p className="small">Use whole units, such as grams or millilitres. Leave unused ingredients at zero.</p>
+ {c.stock.map(stock=><NumberBox key={stock.id} min={0} max={100000} title={stock.name+" ("+stock.unit+")"} name={"use-"+stock.id} value={dish?.recipe.find(r=>r.stockId===stock.id)?.quantity??0}/>)}</details>}
  {c.modifiers.length>0&&<fieldset><legend>Modifier groups</legend>{c.modifiers.map(g=><label className="checkline" key={g.id}><input type="checkbox" name="groups" value={g.id} defaultChecked={dish?.modifiers.some(m=>m.groupId===g.id)}/>{g.name}</label>)}</fieldset>}</>}
  {type==="category"&&<>{named}{rank}</>}
  {type==="modifier"&&<>{named}<div className="twins"><NumberBox name="minimum" title="Minimum" max={20} value={mod?.minSelect??0}/><NumberBox name="maximum" title="Maximum" value={mod?.maxSelect??1} min={1} max={20}/></div>
  <label>Choices · one per line<textarea name="options" required rows={5} placeholder={"*Whole milk | 0\nOat milk | 60"} defaultValue={mod?.options.map(o=>(!o.isAvailable?"!":o.isDefault?"*":"")+o.name+" | "+o.pricePaisa/100+" | "+(o.hint??"")).join("\n")}/></label><small>Name | extra rupees | hint. Use * before a default or ! before a sold-out choice.</small></>}
  {type==="table"&&<><NumberBox title="Table number" name="number" min={1}/><label>Label<input name="label"/></label></>}
- {type==="stock"&&<>{named}<label>Unit<input required name="unit" maxLength={18} defaultValue={stock?.unit}/></label><NumberBox title="On hand" name="quantity" value={stock?.quantity??0} max={100000000}/><NumberBox title="Low stock at" name="minimum" value={stock?.minimum??0} max={100000000}/></>}
+ {type==="stock"&&<><input type="hidden" name="previous" value={stock?.quantity??0}/>{named}<label>Unit<input required name="unit" maxLength={18} defaultValue={stock?.unit}/></label><NumberBox title="On hand" name="quantity" value={stock?.quantity??0} max={100000000}/><NumberBox title="Low stock at" name="minimum" value={stock?.minimum??0} max={100000000}/></>}
  {type?.startsWith("remove")&&<p>Removing this entry keeps previous orders intact.</p>}
  {["renew","archive","restore"].includes(item.type)&&<p>Table {c.tables.find(t=>t.id===id)?.number} · The old code will stop working. Print a fresh card before taking new orders.</p>}
  </>)}</Dialog>}

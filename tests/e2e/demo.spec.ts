@@ -1,4 +1,4 @@
-import { test,expect } from "@playwright/test";
+import {test,expect,check} from "./cafe";
 
 test("a visitor can serve a split order without any account",async({page})=>{
  await page.goto("/demo");
@@ -12,4 +12,14 @@ test("a visitor can serve a split order without any account",async({page})=>{
  await expect(page.getByText("Sale recorded")).toBeVisible();
  await page.getByRole("button",{name:"Start over"}).click();
  await expect(page.getByRole("button",{name:"Send to kitchen · Rs 690"})).toBeVisible();
+});
+
+test("the demo fits small screens and respects reduced motion",async({page})=>{
+ await page.emulateMedia({reducedMotion:"reduce"});
+ if(test.info().project.name==="phone")await page.setViewportSize({width:320,height:568});
+ await page.goto("/demo");
+ await check(page,"Demo menu");
+ await page.getByRole("button",{name:/Send to kitchen/}).click();
+ await expect(page.getByRole("heading",{name:"In the kitchen"})).toBeVisible();
+ expect(await page.evaluate(()=>document.getAnimations().length)).toBe(0);
 });

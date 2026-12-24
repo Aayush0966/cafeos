@@ -1,4 +1,5 @@
-import {test,expect} from "./cafe";
+import {randomUUID} from "node:crypto";
+import {test,expect,check} from "./cafe";
 test("a manager edits the menu and prints a table card",async({cafe})=>{
  const page=await cafe.staff("MANAGER");
  await page.goto("/manage?tab=Menu");
@@ -25,4 +26,26 @@ test("a cashier can send a walk-in ticket and see a receipt",async({cafe})=>{
  await expect(page.locator(".paper-receipt")).toContainText("Espresso");
  await page.goto("/manage");
  await expect(page).toHaveURL(/\/cashier$/);
+});
+test("an owner can set up a café without the CLI",async({page})=>{
+ const unique=randomUUID();
+ await page.setExtraHTTPHeaders({"x-real-ip":unique});
+ await page.goto("/start");
+ await page.getByLabel("Café name").fill("Morning Coffee");
+ await page.locator("input[name=slug]").fill("morning-"+unique);
+ await page.getByLabel("Your name").fill("Sita");
+ await page.getByLabel("Email").fill(unique+"@example.com");
+ await page.getByLabel(/Password ·/).fill("a new password for testing");
+ await page.getByRole("button",{name:"Create café"}).click();
+ await expect(page.getByRole("link",{name:"Add your first dish"})).toBeVisible({timeout:12000});
+ await check(page,"Overview");
+ await page.getByRole("link",{name:"Stock",exact:true}).click();
+ await page.getByRole("button",{name:"Add ingredient"}).click();
+ const dialog=page.getByRole("dialog");
+ await dialog.getByLabel("Name").fill("Milk");
+ await dialog.getByLabel("Unit").fill("ml");
+ await dialog.getByLabel("On hand").fill("150");
+ await dialog.getByLabel("Low stock at").fill("200");
+ await dialog.getByRole("button",{name:"Save"}).click();
+ await expect(page.getByText(/Restock ·/)).toBeVisible();
 });

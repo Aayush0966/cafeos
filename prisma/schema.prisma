@@ -81,6 +81,7 @@ model User {
   email        String       @unique
   name         String?
   passwordHash String?
+  recoveryHash String? @unique
   /// Someone else made the password, so its owner has to choose a new one first.
   mustChoose   Boolean      @default(false)
   createdAt    DateTime     @default(now())
@@ -186,6 +187,7 @@ model MenuItem {
   category     MenuCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   modifiers    MenuItemModifier[]
   orderItems   OrderItem[]
+  recipe RecipePart[]
 
   @@index([restaurantId])
 }
@@ -284,6 +286,7 @@ model Order {
   table        CafeTable?  @relation(fields: [tableId], references: [id], onDelete: SetNull)
   visit        Visit?      @relation(fields: [visitId], references: [id], onDelete: SetNull)
   items        OrderItem[]
+  usage        StockUse[]
 
   @@index([restaurantId, status])
   @@index([visitId])
@@ -408,6 +411,8 @@ model StockItem {
   unit String
   quantity Int
   minimum Int
+  recipe RecipePart[]
+  usage StockUse[]
   @@unique([restaurantId,name])
 }
 
@@ -420,4 +425,21 @@ model CafeEvent {
   detail String
   createdAt DateTime @default(now())
   @@index([restaurantId,createdAt])
+}
+
+model RecipePart {
+  itemId String
+  stockId String
+  quantity Int
+  item MenuItem @relation(fields:[itemId],references:[id],onDelete:Cascade)
+  stock StockItem @relation(fields:[stockId],references:[id],onDelete:Restrict)
+  @@id([itemId,stockId])
+}
+model StockUse {
+  orderId String
+  stockId String
+  quantity Int
+  order Order @relation(fields:[orderId],references:[id],onDelete:Cascade)
+  stock StockItem @relation(fields:[stockId],references:[id],onDelete:Restrict)
+  @@id([orderId,stockId])
 }

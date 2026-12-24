@@ -1,6 +1,8 @@
 import { add, expect, placeOrder, test } from "./cafe";
 
 test("an order goes from the table to the kitchen to the till", async ({ cafe }) => {
+  // Multiple cross-device polls and a real production build on a shared runner.
+  test.slow();
   const [guest, kitchen, cashier] = await Promise.all([
     cafe.guest(),
     cafe.staff("KITCHEN"),

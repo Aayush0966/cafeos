@@ -11,7 +11,7 @@
 .plate-0{left:6%;top:6%}.plate-1{right:5%;bottom:6%}.wood .plate-2{right:5%;top:5%;width:37%}.wood .plate-3{left:4%;bottom:4%;width:39%}
 .wood:has(.plate:only-of-type) .plate{width:64%;left:18%;top:14%;bottom:auto}
 .wood:has(.plate:only-of-type)>span{top:86%}
-.sample-side,.sample-act{display:grid;gap:1.1rem}
+.sample-side,.sample-act{display:grid;gap:1.1rem;min-width:0;grid-template-columns:minmax(0,1fr)}
 .sample-side .journey,.sample-side li,.quantity,.demo-paper>div,.methods{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
 .journey li{flex:1;justify-content:center;color:var(--soft);font-size:1rem;padding:0 0 .65rem;border-bottom:2px solid var(--line)}
 .journey li[aria-current],.journey li[data-done=true]{border-color:var(--butter);color:var(--butter)}
