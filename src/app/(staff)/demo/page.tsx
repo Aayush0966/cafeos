@@ -56,7 +56,7 @@ export default function Demo(){
  {view===2&&<><div className="methods">{["Cash","eSewa","Khalti"].map(m=><button className="plain" key={m} disabled={!!paid} aria-pressed={m===method} onClick={()=>choose(m)}>{m}</button>)}</div>
  <label className="checkline"><input type="checkbox" checked={split} disabled={!!paid} onChange={e=>divide(e.target.checked)}/>Split evenly for two</label>
  <button className="do" onClick={()=>{pay(paid+due);if(paid+due===total)go(6)}}>Record {paid?"second share · ":""}{money(due)}</button></>}
- {view===3&&<><Link className="do" href="/">Back to CafeOS</Link><button className="plain" onClick={reset}>Try another order</button></>}
+ {view===3&&<><Link className="do" href="/start">Set up your café</Link><button className="plain" onClick={reset}>Try another order</button></>}
  </>}
  </div>
  <small className="small">Practice only. No real orders or payments.</small>

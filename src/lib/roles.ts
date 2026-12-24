@@ -27,7 +27,7 @@ export type Task = keyof typeof MAY;
 export const may = (role: Role, task: Task) => (MAY[task] as Role[]).includes(role);
 
 /** Where someone starts after signing in. */
-export const home = (role: Role) => (role === "KITCHEN" ? "/kitchen" : "/cashier");
+export const home = (role: Role) => (role === "KITCHEN" ? "/kitchen" : may(role,"team") ? "/manage" : "/cashier");
 
 /** Managers run the team, but only an owner decides who the owners are. */
 export const mayGive = (giver: Role, role: Role) =>

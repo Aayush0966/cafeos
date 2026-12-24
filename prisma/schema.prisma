@@ -59,6 +59,12 @@ model Restaurant {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  taxBps Int @default(0)
+  serviceBps Int @default(0)
+  plan String @default("Trial")
+  billingNote String?
+  stock StockItem[]
+  activity CafeEvent[]
   memberships Membership[]
   tables      CafeTable[]
   categories  MenuCategory[]
@@ -261,6 +267,9 @@ model Order {
   clientKey    String?     @unique
   status       OrderStatus @default(PLACED)
   note         String?
+  taxBps Int @default(0)
+  serviceBps Int @default(0)
+  discountBps Int @default(0)
   totalPaisa   Int         @default(0)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
@@ -389,4 +398,26 @@ model RateLimit {
   resetsAt DateTime
 
   @@index([resetsAt])
+}
+
+model StockItem {
+  id String @id @default(cuid())
+  restaurantId String
+  restaurant Restaurant @relation(fields:[restaurantId],references:[id],onDelete:Cascade)
+  name String
+  unit String
+  quantity Int
+  minimum Int
+  @@unique([restaurantId,name])
+}
+
+model CafeEvent {
+  id String @id @default(cuid())
+  restaurantId String
+  restaurant Restaurant @relation(fields:[restaurantId],references:[id],onDelete:Cascade)
+  actorId String
+  action String
+  detail String
+  createdAt DateTime @default(now())
+  @@index([restaurantId,createdAt])
 }

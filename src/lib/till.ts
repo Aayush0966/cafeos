@@ -302,6 +302,11 @@ export async function undoPayment(
     if (payment.requestId) await askAgain(tx, payment.requestId);
     const { closedAt } = await tx.visit.findUniqueOrThrow({ where: { id: payment.visitId } });
     const taken = await tx.visit.findUnique({ where: { openTableId: tableId } });
+    if (closedAt && taken)
+      await tx.visit.update({
+        where: { id: payment.visitId },
+        data: { closeNote: "Payment reversed after the table was reused" },
+      });
     if (closedAt && !taken)
       await tx.visit.update({
         where: { id: payment.visitId },
@@ -409,7 +414,7 @@ export async function readLedger(staff: Staff, wanted: unknown): Promise<Ledger>
       },
     }),
     prisma.visit.findMany({
-      where: { restaurantId, closedAt: within, closeNote: { not: null } },
+      where: { restaurantId, closedAt: within },
       orderBy: { closedAt: "desc" },
       include: {
         orders: true,
@@ -447,8 +452,8 @@ export async function readLedger(staff: Staff, wanted: unknown): Promise<Ledger>
       at: clock.format(visit.closedAt!),
       table: visit.table.number,
       amount: balance(visit.orders, visit.payments).remaining,
-      note: visit.closeNote!,
+      note: visit.closeNote ?? "Closed with an outstanding balance",
       by: visit.closedBy?.name ?? null,
-    })),
+    })).filter(row=>row.amount>0),
   };
 }

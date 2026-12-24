@@ -302,6 +302,12 @@ export async function createOrder(
   return prisma.$transaction(async (tx) => {
     await lockTable(tx, tableId);
 
+    const place = await tx.cafeTable.findFirst({
+      where: {id:tableId, restaurantId, isActive:true},
+      select: {restaurant:{select:{taxBps:true,serviceBps:true}}},
+    });
+    if (!place) return {problem:"over" as const};
+
     // A retry of an order that did arrive.
     const before = await tx.order.findUnique({
       where: { clientKey: order.key },
@@ -338,7 +344,7 @@ export async function createOrder(
       if (left)
         await tx.visit.update({
           where: { id: left.id },
-          data: { openTableId: null, closedAt: left.lastOrderAt },
+          data: { openTableId: null, closedAt: left.lastOrderAt, closeNote:"Automatically closed after eight hours without orders" },
         });
     }
     if (visit) {
@@ -364,6 +370,7 @@ export async function createOrder(
         guestKey: guest,
         clientKey: order.key,
         totalPaisa: total,
+        ...place.restaurant,
         createdAt: now,
         readyBy: new Date(now.getTime() + minutes * MINUTE),
         items: {
