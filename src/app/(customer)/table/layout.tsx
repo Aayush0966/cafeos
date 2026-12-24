@@ -43,6 +43,7 @@ async function AtTable({ children }: { children: React.ReactNode }) {
       <TableProvider
         base="/table"
         cafe={await getMenuFor(seat)}
+        demo={seat.restaurant.isDemo}
         table={{
           id: seat.tableId,
           number: seat.table.number,

@@ -37,6 +37,8 @@ export type Dish = Item & { section: string };
 type Table = {
   base: string;
   cafe: Cafe;
+  /** Kiln’s public demo. */
+  demo: boolean;
   /** The table this phone sits at, or null for someone only reading the menu. */
   table: { id: string; number: number; findable: boolean } | null;
   /** "reading" without a table; otherwise as in TableView. */
@@ -106,8 +108,10 @@ export function TableProvider({
   base,
   cafe,
   table,
+  demo = false,
   children,
 }: Pick<Table, "base" | "cafe" | "table"> & {
+  demo?: boolean;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -193,6 +197,7 @@ export function TableProvider({
       value={{
         base,
         cafe,
+        demo,
         table,
         seat,
         open: !!view?.open,

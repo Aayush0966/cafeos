@@ -8,7 +8,8 @@ architecture: see `CafeOS_Project_Context.md`.
 Open `/demo` from the landing page. A visitor picks a table at Kiln Coffee
 House, then uses the real guest menu, kitchen board and cashier. Demo orders
 live only on that demo tenant and can be reset. They do not appear in a real
-café’s reports.
+café’s reports. eSewa and Khalti settle from the guest bill. Cash is recorded
+at the cashier.
 
 ## Run a café
 
@@ -185,9 +186,11 @@ They add everyone else at `/team`.
   `team.ts` checks them itself and only ever looks inside the person's own café.
 - A sign-in lasts 16 hours. Passwords are kept as scrypt hashes, and sessions as
   hashes of the key in the cookie.
-- **CafeOS doesn't move any money.** The café takes cash, or a transfer to its own
-  eSewa or Khalti, and the cashier records it. A transfer needs its transaction code,
-  and a code can only be used once.
+- **Cash is recorded by the cashier.** eSewa and Khalti open a wallet payment on
+  the guest’s bill. When the wallet confirms, CafeOS marks that payment done and
+  writes the wallet reference in the ledger. Live wallet callbacks will use the
+  same step. Until those credentials are connected, the confirmation is simulated
+  so the café can see the finished flow. A wallet reference can only be used once.
 - The ledger is never edited. Undoing a payment adds a second row that takes it back,
   with a name and a reason.
 

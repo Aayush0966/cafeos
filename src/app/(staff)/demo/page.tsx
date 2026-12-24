@@ -51,8 +51,9 @@ async function Picker() {
           ))}
         </div>
         <p className="small">
-          After you order, open Kitchen and Cashier from the demo bar. Demo
-          orders stay on Kiln and do not appear in a real café’s reports.
+          After you order, open Kitchen from the demo bar. Pay by eSewa or
+          Khalti from the bill. Cash is settled at Cashier. Demo orders stay on
+          Kiln and do not appear in a real café’s reports.
         </p>
         <Link href="/book">Book setup</Link>
       </main>

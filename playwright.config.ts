@@ -12,6 +12,7 @@ const PORT = 3210;
 /** Runs against a real build, so do `pnpm build` first. */
 export default defineConfig({
   testDir: "tests/e2e",
+  globalSetup: "./tests/e2e/setup.mts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
