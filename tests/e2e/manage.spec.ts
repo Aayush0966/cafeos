@@ -30,7 +30,8 @@ test("a cashier can send a walk-in ticket and see a receipt",async({cafe})=>{
 test("an owner can set up a café without the CLI",async({page})=>{
  const unique=randomUUID();
  await page.setExtraHTTPHeaders({"x-real-ip":unique});
- await page.goto("/start");
+ await page.goto("/start?invite=test-invite-code");
+ await page.getByLabel("Invite code").fill("test-invite-code");
  await page.getByLabel("Café name").fill("Morning Coffee");
  await page.locator("input[name=slug]").fill("morning-"+unique);
  await page.getByLabel("Your name").fill("Sita");

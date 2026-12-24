@@ -27,7 +27,7 @@ const isKey = (value: unknown): value is string =>
 
 const seatInclude = {
   table: { select: { number: true } },
-  restaurant: { select: { timezone: true, latitude: true, longitude: true } },
+  restaurant: { select: { timezone: true, latitude: true, longitude: true, isDemo: true } },
 } satisfies Prisma.SeatInclude;
 export type Seat = Prisma.SeatGetPayload<{ include: typeof seatInclude }>;
 

@@ -47,6 +47,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://cafeos:cafeos@localhost:5432/cafeos_test
       TEST_DATABASE_URL: postgresql://cafeos:cafeos@localhost:5432/cafeos_test
+      CAFEOS_INVITE_CODE: test-invite-code
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

@@ -32,11 +32,13 @@ const notes = (amount: number) => [
 export function TakePayment({
   table,
   request,
+  demo = false,
   onDone,
   onClose,
 }: {
   table: OpenTable;
   request: Asked | null;
+  demo?: boolean;
   onDone: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -121,7 +123,7 @@ export function TakePayment({
           <label>
             Transaction code
             <input
-              required
+              required={!demo}
               autoCapitalize="characters"
               autoComplete="off"
               spellCheck={false}
@@ -131,8 +133,9 @@ export function TakePayment({
               aria-describedby="code-help"
             />
             <small id="code-help">
-              See that the money has arrived in the café’s own {METHOD_NAMES[method]} first, and
-              copy the code from there.
+              {demo
+                ? "Optional in the demo. Leave it blank and CafeOS will record a demo code."
+                : `See that the money has arrived in the café’s own ${METHOD_NAMES[method]} first, and copy the code from there.`}
             </small>
           </label>
         ) : (
@@ -172,7 +175,7 @@ export function TakePayment({
           {tooMuch ? "That’s more than the table still owes." : problem}
         </p>
         <button className="do" disabled={busy || amount === null || tooMuch}>
-          {busy ? "Recording" : amount === null ? "Record payment" : `Record ${money(amount)}`}
+          {busy ? "Recording" : "Payment done"}
         </button>
       </form>
     </Dialog>

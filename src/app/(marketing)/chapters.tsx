@@ -34,7 +34,10 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
           </p>
           <div className="acts">
             <Link className="go" href="/demo">
-              Try the demo
+              Try demo
+            </Link>
+            <Link className="how" href="/book">
+              Book setup
             </Link>
             <button className="how" onClick={play}>
               See how it works
@@ -228,8 +231,8 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
           <p className="intro">
             Bring your menu, set out the table cards and take your first order.
           </p>
-          <Link className="go" href="/start">
-            Set up your café
+          <Link className="go" href="/book">
+            Book setup
           </Link>
         </div>
       </section>

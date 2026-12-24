@@ -19,7 +19,7 @@ const sessionInclude = {
   membership: {
     include: {
       user: { select: { id: true, name: true, email: true, mustChoose: true } },
-      restaurant: { select: { id: true, name: true, slug: true, timezone: true } },
+      restaurant: { select: { id: true, name: true, slug: true, timezone: true, isDemo: true } },
     },
   },
 } satisfies Prisma.StaffSessionInclude;
@@ -32,7 +32,7 @@ export type Staff = {
   email: string;
   role: Role;
   restaurantId: string;
-  cafe: { name: string; slug: string; timezone: string };
+  cafe: { name: string; slug: string; timezone: string; isDemo: boolean };
   /** Signed in with a password someone else made, and has to choose one first. */
   mustChoose: boolean;
 };
@@ -119,6 +119,19 @@ export async function signIn(
 
 export const signOut = ({ sessionId }: Staff) =>
   prisma.staffSession.deleteMany({ where: { id: sessionId } });
+
+/** Opens a staff session without a password. Used only for the public demo café. */
+export async function openSession(membershipId: string) {
+  const key = newKey();
+  await prisma.staffSession.create({
+    data: {
+      keyHash: hash(key),
+      membershipId,
+      expiresAt: new Date(Date.now() + SHIFT),
+    },
+  });
+  return key;
+}
 
 export type PasswordProblem = "wrong" | "short" | "same" | "wait";
 /** Changes someone's own password, and signs them out everywhere else. */

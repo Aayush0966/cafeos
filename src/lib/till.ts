@@ -197,10 +197,13 @@ export async function takePayment(
   if (typeof visitId !== "string" || !isKey(key) || !isAmount(amount)) return "invalid";
   if (requestId !== null && typeof requestId !== "string") return "invalid";
   if (!METHODS.includes(method)) return "invalid";
-  const reference =
+  let reference =
     hasReference(method) && typeof input.reference === "string"
       ? input.reference.replace(/\s/g, "").toUpperCase()
       : null;
+  // Demo visitors have no real transfer to copy. A unique demo code still lands in the ledger.
+  if (hasReference(method) && staff.cafe.isDemo && !reference)
+    reference = `DEMO-${key.slice(0, 12).toUpperCase()}`;
   if (hasReference(method) && !/^[A-Z0-9-]{4,40}$/.test(reference ?? "")) return "reference";
   if (tendered !== null && (method !== "CASH" || !isAmount(tendered))) return "invalid";
   if (tendered !== null && tendered < amount) return "short";
