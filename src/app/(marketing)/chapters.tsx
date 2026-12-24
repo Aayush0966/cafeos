@@ -33,8 +33,8 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
             the bills, the stock and the day’s sales all follow along.
           </p>
           <div className="acts">
-            <Link className="go" href={MENU_PATH}>
-              See the menu
+            <Link className="go" href="/demo">
+              Try the demo
             </Link>
             <button className="how" onClick={play}>
               See how it works
@@ -44,7 +44,7 @@ export default function Chapters({ go, play, way, setWay, mine, hour }: Props) {
             </button>
           </div>
           <p className="scan wide-only">
-            Or scan the card with your phone to open it there.
+            Scan the card to see the guest menu on your phone.
           </p>
         </div>
       </section>
