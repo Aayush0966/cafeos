@@ -3,9 +3,60 @@
 Multi-tenant cafe and restaurant management SaaS. Product direction and
 architecture: see `CafeOS_Project_Context.md`.
 
-Status: the landing page, guest ordering, and the staff screens (kitchen, cashier,
-ledger, team) are built. The menu, prices and tables are still edited in the
-database.
+## Try it
+
+Open `/demo` from the landing page. A visitor can change a sample
+order, run the kitchen ticket, split the payment and inspect the result.
+The demo uses local component state. It never opens a table, asks for location,
+creates a staff session or submits a charge. Start over or reload to clear it.
+
+## Run a café
+
+1. Open `/start` with a new email address. Choose a unique menu slug, an owner
+   password and the number of tables. Sign in at `/staff` on other devices.
+2. In Manage → Menu, add categories, optional modifier groups and dishes. A
+   modifier line is `name | extra rupees | hint`. Use `*` for a default or
+   `!` for an unavailable choice. Photos can use HTTPS or a square WebP made
+   in the browser. Uploaded photos are limited to 200,000 encoded characters.
+3. In Stock, enter ingredients in whole units such as grams. In each dish's
+   recipe, set the amount used per serving. Orders deduct the stored recipe
+   once, even on retries. Cancelling restores the original amounts. Counts
+   can go negative to show shortages. They do not automatically mark food
+   sold out. A kitchen user can do that on the board.
+4. In Settings, confirm the time zone, ordering radius and receipt rates.
+   Both rates use the same base and are included in menu prices. Changing
+   rates only affects future orders. No coordinates means guests must use
+   the rotating code from the cashier screen.
+5. Open Tables **on the permanent café host** to download or print the cards.
+   Archive and restore instead of deleting historical tables. Replacing a QR
+   invalidates old links and seats. Close the current visit first.
+6. Add staff in Team. A user can generate a single-use recovery code by
+   confirming their password on the change-password screen. Store it offline.
+   A password change invalidates it. Use `/recover` if necessary.
+7. Cashiers can take orders in `/pos`. Pick a table or one of 12 reusable
+   walk-in numbers. An open number adds to the current party. Managers and
+   owners can discount new counter orders. The unit price rounds to paisa.
+8. Open a table receipt from Cashier or History. The print dialog also lets
+   you save a PDF on supported devices. Reports use local café dates, include
+   reversals in collections and exclude cancelled tickets from sales. Order
+   search filters the list and CSV. Summary totals cover the selected period.
+   The list shows the latest 100 matches, the export includes all matches.
+
+## Operator access and deployment
+
+Set `CAFEOS_OPERATOR_ID` to the immutable User ID of a trusted existing owner
+to enable `/platform`. Leaving it unset disables the page. Do not use an email
+address or a restaurant ID. The page tracks usage, manual billing status and
+private billing notes. It does not collect subscription payments or enforce
+entitlements. Public registration does not verify ownership of the email address.
+
+The two December 24 migrations are additive. Back up production and test a
+restore before applying them. Run `pnpm db:deploy` against the intended
+database **before** rolling out the new app. The preview build only migrates
+a separately configured preview database. A passing build alone does not
+verify database access. Smoke-test `/demo` signed out, then use a test café
+to verify setup, an order, payment, receipt and stock. To roll back the app,
+keep the additive tables and fields until the stored data has been reviewed.
 
 ## Stack
 
@@ -112,7 +163,7 @@ How it works:
 
 ## Staff
 
-Add the café's first owner, who is shown a password to sign in with at `/staff`:
+For a pre-existing café without an owner, the CLI can issue a first password for `/staff`:
 
 ```bash
 pnpm cafe owner you@mail.com "Your name"

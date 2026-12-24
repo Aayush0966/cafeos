@@ -1,6 +1,6 @@
 # CafeOS — Project Context & Architecture
 
-> **Status:** Planning / concept  
+> **Status:** Implementation in progress · See README.md for current features  
 > **Type:** Multi-tenant cafe and restaurant management SaaS  
 > **Goal:** A complete system connecting customers, kitchen staff, cashiers, restaurant managers, and the SaaS platform owner.
 
@@ -151,4 +151,4 @@ A visitor should be able to scan a demo table QR, order something, see it appear
 
 ---
 
-**Project state:** This document captures the agreed product direction and proposed architecture. No implementation or payment-provider integration is implied to exist yet.
+**Project state:** This is the product direction. The README documents the implemented workflows and deployment steps. Payment transfers and subscription collection remain external.

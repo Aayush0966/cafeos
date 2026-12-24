@@ -33,7 +33,7 @@ function Photo({image}:{image:string|null}){
  }
  return <><label>Dish photo<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file)}}/></label>
  {url.startsWith("data:")?<><input type="hidden" name="image" value={url}/><Image alt="Dish preview" src={url} width={96} height={96} unoptimized/><button className="plain" type="button" onClick={()=>set("")}>Remove photo</button></>:<label>Photo URL<input name="image" value={url} onChange={e=>set(e.target.value)} /></label>}
- {problem&&<p role="alert">{problem}</p>}{busy&&<input className="hidden" aria-label="Processing photo" required value="" onChange={()=>{}}/>}</>
+ {problem&&<p role="alert">{problem}</p>}{busy&&<p role="status" data-processing="photo">Preparing photo…</p>}</>
 }
 function Card({token,number,name}:{token:string;number:number;name:string}){
  const [src,set]=useState("");
@@ -54,7 +54,7 @@ export function Desk({cafe:c,tab}:{cafe:Cafe;tab:string}){
  function button(label:string,type:string,id?:string,primary=false){return <button type="button" className={primary?"do":"plain"} onClick={()=>{show({type,id});warn("");tell("")}}>{label}</button>}
  function editor(children:ReactNode,action=type??"settings"){
  return <form onSubmit={e=>{
- e.preventDefault();const data=new FormData(e.currentTarget);warn("");tell("");
+ e.preventDefault();if(e.currentTarget.querySelector("[data-processing]")){warn("Wait for the photo to finish.");return}const data=new FormData(e.currentTarget);warn("");tell("");
  run(async()=>{try{const result=await save(data);if(result){warn(result);return}show(null);tell("Saved.")}catch{warn("Couldn’t save. Check your connection and try again.")}})
  }}>
  <input type="hidden" name="action" value={action}/><input type="hidden" name="cafe" value={c.id}/><input type="hidden" name="id" value={id??""}/>

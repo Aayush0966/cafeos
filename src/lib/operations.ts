@@ -99,7 +99,10 @@ export async function change(staff:Staff,form:FormData){
  await tx.cafeTable.update({where,data:action==="renew"?{qrToken:randomUUID()}:{isActive:action==="restore",qrToken:randomUUID()}});
  await tx.seat.deleteMany({where:{tableId:id,restaurantId}});break}
  case "stock":{
- const data={name:named(),unit:required(form,"unit",18),minimum:numberField(form,"minimum",0,100000000),quantity:numberField(form,"quantity",0,100000000)};
+ const unit=required(form,"unit",18);
+ if(id&&await tx.stockItem.findFirst({where:{...where,unit:{not:unit},OR:[{recipe:{some:{}}},{usage:{some:{}}}]}}))
+   throw new Invalid("Keep the original unit for recorded recipes. Create another ingredient to use a different unit.");
+ const data={name:named(),unit,minimum:numberField(form,"minimum",0,100000000),quantity:numberField(form,"quantity",0,100000000)};
  if(id)await tx.stockItem.update({where:{...where,quantity:numberField(form,"previous",-100000000,100000000)},data});else await tx.stockItem.create({data:{restaurantId,...data}});
  detail=data.name+" · "+data.quantity+" "+data.unit;break}
  case "remove stock":

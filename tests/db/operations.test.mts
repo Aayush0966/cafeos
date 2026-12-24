@@ -5,6 +5,7 @@ import {makeRecovery,recoverAccount} from "../../src/lib/staff.ts";
 import {moveOrder} from "../../src/lib/kitchen.ts";
 import {openCafe,prisma,orderId,PASSWORD} from "./cafe.mts";
 import {change} from "../../src/lib/operations.ts";
+import {createOrder} from "../../src/lib/guest.ts";
 import {counterOrder} from "../../src/lib/counter.ts";
 import {readTill} from "../../src/lib/till.ts";
 import {included} from "../../src/lib/receipt.ts";
@@ -58,4 +59,21 @@ test("a recovery code works once and revokes active sessions",async()=>{
  assert.equal(await recoverAccount(randomUUID(),owner.email,code,"another passphrase"),true);
  assert.equal(await recoverAccount(randomUUID(),owner.email,code,"another passphrase"),false);
  assert.equal(await prisma.staffSession.count({where:{id:owner.sessionId}}),0);
+});
+test("rotating a QR revokes the old seat even if checkout already loaded it", async () => {
+  const cafe = await openCafe();
+  const guest = await cafe.sit();
+  const seat = await guest.seat();
+  const manager = await cafe.staff("MANAGER");
+  const data = new FormData();
+  data.set("cafe", cafe.id);
+  data.set("action", "renew");
+  data.set("id", seat.tableId);
+  await change(manager, data);
+  const order = await createOrder(seat, {
+    key: randomUUID(),
+    expected: 15000,
+    lines: [{ itemId: cafe.chiya.id, quantity: 1, optionIds: [], note: "" }],
+  });
+  assert.deepEqual(order, { problem: "over" });
 });

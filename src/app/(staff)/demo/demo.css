@@ -24,7 +24,22 @@
 .staff .checkline{display:flex;align-items:center;flex-direction:row;gap:.65rem;cursor:pointer;min-height:2.75rem}
 .demo-paper{padding:1.6rem;background:var(--cloth);color:var(--ink);border-radius:1.2rem;display:grid;gap:1rem;box-shadow:0 15px 32px #21041040}
 .demo-paper h2{font-size:2rem}
-.demo-paper progress{width:100%;accent-color:var(--room);height:.45rem}
+.demo-paper .prep-track{display:block;border-radius:1rem;background:var(--rule);height:.45rem}
+.prep-track i{display:block;height:100%;background:var(--room);border-radius:inherit}
+.sample-side .pulse{margin:0;padding:1rem 1rem 2.2rem}
+.sample-side .pulse h2{font-size:1.25rem}
+.sample-side .rhythm{height:4rem}
+.sample-side .rhythm small{font-size:.85rem;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.sample-side .rhythm{box-sizing:content-box}
+.sample-side .pulse output{font-size:1rem}
+@media(prefers-reduced-motion:no-preference){
+.prep-track i{transition:width .46s cubic-bezier(.2,.8,.2,1)}
+.sample-room .plate img{transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.sample-room[data-step="1"] .plate img,.sample-room[data-step="2"] .plate img{transform:scale(.92) rotate(7deg)}
+.sample-room[data-step="3"] .plate img{transform:scale(.96) rotate(-4deg)}
+.sample-room[data-step="4"] .plate img{transform:scale(1.04)}
+.sample-room[data-step="6"] .demo-paper{animation:arriveSlip .45s ease-out both}
+}
 .demo-paper li{padding:.65rem 0;border-bottom:1px dashed var(--rule)}
 .methods button,.sample-act>.plain{flex:1;justify-content:center}
 .sample-act a{text-decoration:none}
