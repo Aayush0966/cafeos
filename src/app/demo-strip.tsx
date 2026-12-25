@@ -13,6 +13,7 @@ export function DemoStrip({ table }: { table?: number }) {
         <Link href="/table">Table</Link>
         <Link href="/kitchen">Kitchen</Link>
         <Link href="/cashier">Cashier</Link>
+        <Link href="/manage">Manage</Link>
         <Link href="/demo">Tables</Link>
         <form action={restartDemo}>
           <button className="plain">Reset demo</button>

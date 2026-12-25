@@ -531,7 +531,7 @@ export async function settleWallet({
     const key = randomBytes(16).toString("hex");
     const reference = `${request.method}-${key.slice(0, 12).toUpperCase()}`;
     const name = guestNames(
-      [...visit.orders, ...visit.billRequests].map(({ guestKey }) => guestKey),
+      [...visit.orders.toReversed(), ...visit.billRequests].map(({ guestKey }) => guestKey),
     );
     await tx.payment.create({
       data: {

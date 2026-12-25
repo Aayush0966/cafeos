@@ -7,7 +7,9 @@ import { money } from "@/lib/menu";
 
 const WAIT_MS = 1800;
 
-/** Looks like an eSewa or Khalti checkout, then reports back when the wallet confirms. */
+/** Looks like an eSewa or Khalti checkout, then reports back when the wallet confirms.
+ * The payment is simulated: no money is checked with the wallet, the payment
+ * is simply recorded as paid. The screen says so. */
 export function WalletPay({
   cafe,
   method,
@@ -36,6 +38,7 @@ export function WalletPay({
   return (
     <main className="panel wallet" data-wallet={method}>
       <p className="wallet-name">{wallet}</p>
+      <p className="small">Simulated payment — no real money moves.</p>
       <h1 className="amount">
         <span className="hidden">Pay </span>
         {money(amount)}
@@ -47,11 +50,11 @@ export function WalletPay({
         dangerouslySetInnerHTML={{ __html: code }}
       />
       <p className="lead" aria-live="polite">
-        {phase === "waiting" && `Waiting for ${wallet} to confirm this payment.`}
-        {phase === "confirming" && `${wallet} is confirming the payment.`}
-        {phase === "failed" && `We couldn’t reach ${wallet}. Try again.`}
+        {phase === "waiting" && `Simulated payment — recording it as paid.`}
+        {phase === "confirming" && `Simulated payment recorded.`}
+        {phase === "failed" && `The payment couldn’t be recorded. Try again.`}
       </p>
-      <p className="small">Scan with {wallet}, or keep this screen open until it confirms.</p>
+      <p className="small">Simulated — nothing is charged and nothing is checked with {wallet}.</p>
       {phase === "failed" ? (
         <button className="do" onClick={() => void onPaid().catch(() => setPhase("failed"))}>
           Try {wallet} again

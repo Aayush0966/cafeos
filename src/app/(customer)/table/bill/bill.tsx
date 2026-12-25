@@ -26,6 +26,8 @@ const SPLITS: [Split, string][] = [
 ];
 const HOW: Partial<Record<Method, string>> = {
   CASH: "We’ll bring change to your table.",
+  ESEWA: "Simulated — no real money moves.",
+  KHALTI: "Simulated — no real money moves.",
 };
 
 export function BillScreen() {

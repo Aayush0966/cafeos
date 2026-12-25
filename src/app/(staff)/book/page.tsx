@@ -17,7 +17,7 @@ export default function Book() {
         reply with a setup time and an invite code for the owner account.
       </p>
       <p>
-        <a className="do" href="mailto:setup@cafeos.app?subject=Book%20CafeOS%20setup">
+        <a className="do" href="mailto:aayushbudhathoki94@gmail.com?subject=Book%20CafeOS%20setup">
           Email setup
         </a>
       </p>

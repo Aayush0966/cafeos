@@ -24,7 +24,7 @@ type Dish = {
 };
 const menu: Record<string, Dish[]> = {
   Coffee: [
-    { name: "Cappuccino", description: "Double espresso under close, silky foam", rupees: 320, milk: true, takes: 4, veg: true },
+    { name: "Cappuccino", description: "Double espresso under thick, silky foam", rupees: 320, milk: true, takes: 4, veg: true },
     { name: "Flat white", description: "Two ristretto shots, thin foam", rupees: 340, milk: true, takes: 4, veg: true },
     { name: "Gulmi pour over", description: "Orange, honey, black tea", rupees: 420, takes: 6, veg: true },
     { name: "Espresso", description: "Our house blend, 18 grams", rupees: 180, takes: 3, veg: true },

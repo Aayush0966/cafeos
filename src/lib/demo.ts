@@ -1,6 +1,8 @@
 // The public demo is Kiln Coffee House, a separate tenant marked isDemo.
 // Visitors pick a table, then use the same guest, kitchen and cashier screens
-// as a real café. Reset clears Kiln's orders and payments only.
+// as a real café. Reset clears Kiln's orders and payments, then puts the
+// sample order back, so the demo is ready to show again.
+import type { Prisma } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import { hashPassword } from "./password";
 import { prisma } from "./prisma";
@@ -120,7 +122,68 @@ export async function enterDemo(tableNumber: number, heldSeat: string | undefine
   return { seatKey, staffKey: await openSession(membershipId) };
 }
 
-/** Clears demo orders, payments and seats. Real cafés are left alone. */
+/** The sample order the demo opens with: Table 1, one Cappuccino and one Flat white. */
+const SAMPLE_ORDER = [
+  { name: "Cappuccino", quantity: 1 },
+  { name: "Flat white", quantity: 1 },
+];
+const SAMPLE_GUEST_KEY = "demo-sample";
+
+/**
+ * Puts the sample order back on Table 1, so the kitchen and Manage have
+ * something to show right after a reset. Demo only: the caller has already
+ * cleared this tenant, and no other table is touched.
+ */
+async function seedDemoOrder(tx: Prisma.TransactionClient, restaurantId: string) {
+  const table = await tx.cafeTable.findFirst({ where: { restaurantId, number: 1 } });
+  if (!table) return;
+  const items = await tx.menuItem.findMany({
+    where: { restaurantId, name: { in: SAMPLE_ORDER.map((line) => line.name) } },
+  });
+  const lines: { item: (typeof items)[number]; quantity: number }[] = [];
+  for (const line of SAMPLE_ORDER) {
+    const item = items.find((row) => row.name === line.name);
+    if (!item) return;
+    lines.push({ item, quantity: line.quantity });
+  }
+  const cafe = await tx.restaurant.findUniqueOrThrow({
+    where: { id: restaurantId },
+    select: { taxBps: true, serviceBps: true },
+  });
+  const now = new Date();
+  const total = lines.reduce((sum, { item, quantity }) => sum + item.pricePaisa * quantity, 0);
+  const readyBy = new Date(
+    now.getTime() + Math.max(...lines.map(({ item }) => item.prepMinutes)) * 60_000,
+  );
+  const visit = await tx.visit.create({
+    data: { restaurantId, tableId: table.id, openTableId: table.id, openedAt: now, lastOrderAt: now },
+  });
+  await tx.order.create({
+    data: {
+      restaurantId,
+      tableId: table.id,
+      visitId: visit.id,
+      guestKey: SAMPLE_GUEST_KEY,
+      clientKey: "demo-sample-order",
+      totalPaisa: total,
+      taxBps: cafe.taxBps,
+      serviceBps: cafe.serviceBps,
+      createdAt: now,
+      readyBy,
+      items: {
+        create: lines.map(({ item, quantity }, position) => ({
+          menuItemId: item.id,
+          position,
+          nameSnapshot: item.name,
+          pricePaisa: item.pricePaisa,
+          quantity,
+        })),
+      },
+    },
+  });
+}
+
+/** Clears demo orders, payments and seats, then puts the sample order back. Real cafés are left alone. */
 export async function resetDemo() {
   const cafe = await prisma.restaurant.findFirst({
     where: { slug: DEMO_SLUG, isDemo: true },
@@ -142,5 +205,6 @@ export async function resetDemo() {
     await tx.visit.deleteMany({ where: { restaurantId } });
     await tx.seat.deleteMany({ where: { restaurantId } });
     await tx.cafeEvent.deleteMany({ where: { restaurantId } });
+    await seedDemoOrder(tx, restaurantId);
   });
 }

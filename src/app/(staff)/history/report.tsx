@@ -31,10 +31,10 @@ export async function Report({staff,query,open}:{staff:Staff;query:Record<string
  const fmt=new Intl.DateTimeFormat("en-GB",{timeZone:timezone,dateStyle:"medium",timeStyle:"short"});
  const dates=Array.from({length:days},(_,i)=>shiftDay(start,i));
  const amounts=new Map(dates.map(d=>[d,0]));
- for(const p of payments){const d=dayAt(p.createdAt,timezone);amounts.set(d,(amounts.get(d)??0)+p.amountPaisa)}
+ for(const o of sales){const d=dayAt(o.createdAt,timezone);amounts.set(d,(amounts.get(d)??0)+o.totalPaisa)}
  const hour = new Intl.DateTimeFormat("en-GB",{timeZone:timezone,hour:"2-digit",hourCycle:"h23"});
  const hourly = Array<number>(24).fill(0);
- if(days===1)for(const payment of payments) hourly[Number(hour.format(payment.createdAt))]+=payment.amountPaisa;
+ if(days===1)for(const o of sales) hourly[Number(hour.format(o.createdAt))]+=o.totalPaisa;
  const points = days===1
    ? hourly.map((value,h)=>({value,label:String(h).padStart(2,"0")+":00",tick:h%4===0?String(h):""}))
    : dates.map((date,i)=>({value:amounts.get(date)??0,label:date,tick:days===7||i%5===0?date.slice(-2):""}));
@@ -61,7 +61,7 @@ export async function Report({staff,query,open}:{staff:Staff;query:Record<string
  <label>Find orders<input type="search" name="q" defaultValue={search} placeholder="Table, dish or status"/></label>
  <button className="plain">Apply</button></form>
  <dl className="metrics">{[["Payments received",money(net)],["Orders",sales.length],["Average order",money(sales.length?Math.round(gross/sales.length):0)],...(open===undefined?[]:[["Open tables now",open]])].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
- {payments.length>0&&<Pulse key={start+end} title={days===1?"Payments by hour":"Payments by day"} points={points}/>}
+ {sales.length>0&&<Pulse key={start+end} title={days===1?"Sales by hour":"Sales by day"} points={points}/>}
  {!!best.length&&<section className="leaders"><h2>Best sellers</h2>{best.map(([dish,n])=><div key={dish}><span>{dish}</span><span><i style={{width:100*n/best[0][1]+"%"}}/></span><b>{n}</b></div>)}</section>}
  <div className="work-head"><h2>Orders · {shown.length}</h2><Export rows={csv}/></div>
  {shown.length>100&&<p className="small">Showing the latest 100 matches. Narrow your search or export all matches.</p>}

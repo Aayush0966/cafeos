@@ -1005,7 +1005,7 @@ html:has(.guest) {
   overscroll-behavior: contain;
 
   &::backdrop {
-    background: none;
+    background: rgb(28 5 11 / 0.72);
   }
   &[open] {
     animation: appear 0.3s;
@@ -1358,6 +1358,7 @@ html:has(.guest) {
   flex: 0 1 auto;
   min-height: 0;
   margin-top: 0.875rem;
+  padding-bottom: 0.75rem;
   overflow-y: auto;
   scrollbar-width: none;
 }
