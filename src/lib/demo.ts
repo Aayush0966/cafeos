@@ -15,6 +15,7 @@ const PLACE_LASTS = 3 * 60 * 60 * 1000;
 
 const dishes = [
   { name: "Cappuccino", rupees: 320, veg: true, takes: 4 },
+  { name: "Flat white", rupees: 340, veg: true, takes: 4 },
   { name: "Espresso", rupees: 180, veg: true, takes: 3 },
   { name: "Chicken momo", rupees: 380, spicy: true, takes: 15 },
   { name: "Almond croissant", rupees: 310, takes: 3 },
@@ -133,19 +134,29 @@ const SAMPLE_GUEST_KEY = "demo-sample";
  * Puts the sample order back on Table 1, so the kitchen and Manage have
  * something to show right after a reset. Demo only: the caller has already
  * cleared this tenant, and no other table is touched.
+ *
+ * Uses the named sample dishes when they are on the menu, and falls back to
+ * whatever the menu has when one is missing, so a reset always leaves a
+ * sample order behind. A demo with no Table 1 or an empty menu is a broken
+ * demo, not an empty one, so that fails loudly instead of silently leaving
+ * nothing behind.
  */
 async function seedDemoOrder(tx: Prisma.TransactionClient, restaurantId: string) {
   const table = await tx.cafeTable.findFirst({ where: { restaurantId, number: 1 } });
-  if (!table) return;
+  if (!table) throw new Error("seedDemoOrder: demo has no Table 1");
   const items = await tx.menuItem.findMany({
-    where: { restaurantId, name: { in: SAMPLE_ORDER.map((line) => line.name) } },
+    where: { restaurantId },
+    orderBy: { sortOrder: "asc" },
   });
+  if (!items.length) throw new Error("seedDemoOrder: demo menu is empty");
+  // Use the named sample dishes when they are on the menu; fall back to
+  // whatever the menu has, so a reset always leaves a sample order behind.
   const lines: { item: (typeof items)[number]; quantity: number }[] = [];
   for (const line of SAMPLE_ORDER) {
     const item = items.find((row) => row.name === line.name);
-    if (!item) return;
-    lines.push({ item, quantity: line.quantity });
+    if (item) lines.push({ item, quantity: line.quantity });
   }
+  if (!lines.length) lines.push({ item: items[0], quantity: 1 });
   const cafe = await tx.restaurant.findUniqueOrThrow({
     where: { id: restaurantId },
     select: { taxBps: true, serviceBps: true },
