@@ -23,6 +23,11 @@ const policy = (also = "") => [
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // Old owner URLs land on Manage instead of 404ing.
+  redirects: async () => [
+    { source: "/owner", destination: "/manage", permanent: true },
+    { source: "/dashboard", destination: "/manage", permanent: true },
+  ],
   partialPrefetching: true,
   // Guests, staff and the landing page each have a root layout of their own.
   experimental: { globalNotFound: true },

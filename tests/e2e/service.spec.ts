@@ -37,7 +37,7 @@ test("an order goes from the table to the kitchen to the till", async ({ cafe })
   await guest.getByLabel(/Your name/).fill("Asha");
   await guest.getByText("eSewa", { exact: true }).click();
   await guest.getByRole("button", { name: "Pay Rs 570 with eSewa" }).click();
-  await expect(guest.getByText("Waiting for eSewa to confirm this payment.")).toBeVisible();
+  await expect(guest.getByText("Simulated payment — recording it as paid.")).toBeVisible();
   await expect(guest.locator(".payers")).toContainText("Paid by eSewa");
   await expect(guest.getByText("Left to pay", { exact: true }).locator("..")).toContainText(
     "Rs 570",

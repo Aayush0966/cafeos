@@ -54,7 +54,10 @@ test("demo orders stay on Kiln and reset without touching a real café", async (
   assert.ok((await prisma.order.count({ where: { restaurantId: demo.id } })) >= 1);
 
   await resetDemo();
-  assert.equal(await prisma.order.count({ where: { restaurantId: demo.id } }), 0);
+  // Reset puts the sample order back, and touches nothing else.
+  const after = await prisma.order.findMany({ where: { restaurantId: demo.id } });
+  assert.equal(after.length, 1);
+  assert.equal(after[0].guestKey, "demo-sample");
   assert.equal(await prisma.order.count({ where: { restaurantId: real.id } }), 1);
 });
 

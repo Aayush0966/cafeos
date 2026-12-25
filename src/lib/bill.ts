@@ -45,6 +45,11 @@ export function balance(
 /**
  * "Guest 2", for people who gave no name. Takes the keys of everyone who has
  * ordered or asked to pay at a table, in the order they turned up.
+ *
+ * Numbering follows first appearance, oldest first. Every caller must pass
+ * the keys in that order, or the same guest gets a different number on
+ * different screens: the bill view and the till both pass orders oldest
+ * first, and settleWallet must do the same when it records a payer name.
  */
 export function guestNames(keys: (string | null)[]) {
   const seen = [...new Set(keys.filter((key) => key !== null))];
