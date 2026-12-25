@@ -140,6 +140,9 @@ const SAMPLE_GUEST_KEY = "demo-sample";
  * sample order behind. A demo with no Table 1 or an empty menu is a broken
  * demo, not an empty one, so that fails loudly instead of silently leaving
  * nothing behind.
+ *
+ * The sample order lives on a visit that is already closed, so it shows in
+ * the kitchen and on Manage without becoming a guest's own order.
  */
 async function seedDemoOrder(tx: Prisma.TransactionClient, restaurantId: string) {
   const table = await tx.cafeTable.findFirst({ where: { restaurantId, number: 1 } });
@@ -166,8 +169,19 @@ async function seedDemoOrder(tx: Prisma.TransactionClient, restaurantId: string)
   const readyBy = new Date(
     now.getTime() + Math.max(...lines.map(({ item }) => item.prepMinutes)) * 60_000,
   );
+  // The sample order sits on a visit that is already closed, so a guest
+  // sitting down at Table 1 starts a visit of their own instead of
+  // inheriting this one as "Your order" (and its bill).
   const visit = await tx.visit.create({
-    data: { restaurantId, tableId: table.id, openTableId: table.id, openedAt: now, lastOrderAt: now },
+    data: {
+      restaurantId,
+      tableId: table.id,
+      openTableId: null,
+      openedAt: now,
+      lastOrderAt: now,
+      closedAt: now,
+      closeNote: "Sample order",
+    },
   });
   await tx.order.create({
     data: {

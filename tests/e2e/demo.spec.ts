@@ -1,7 +1,8 @@
 import { add, expect, test } from "./cafe";
 
 test("a visitor picks a demo table and places a real order", async ({ page }) => {
-  const table = test.info().project.name === "phone" ? 2 : 1;
+  // Table 1 holds the sample order after a reset, so the real order goes on Table 3.
+  const table = test.info().project.name === "phone" ? 2 : 3;
   await page.goto("/demo");
   await expect(page.getByRole("heading", { name: "Pick a table" })).toBeVisible();
   await page.getByRole("button", { name: `Table ${table}` }).click();
@@ -47,7 +48,7 @@ test("demo eSewa pays from the guest bill without the cashier", async ({ page })
   await page.getByRole("link", { name: "See the bill" }).click();
   await page.getByText("eSewa", { exact: true }).click();
   await page.getByRole("button", { name: "Pay Rs 320 with eSewa" }).click();
-  await expect(page.getByText("Waiting for eSewa to confirm this payment.")).toBeVisible();
+  await expect(page.getByText("Simulated payment — recording it as paid.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "All settled" })).toBeVisible();
   await expect(page.locator(".payers")).toContainText("Paid by eSewa");
 });
