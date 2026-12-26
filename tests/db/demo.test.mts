@@ -117,3 +117,17 @@ test("eSewa and Khalti settle when the wallet confirms, in a real café and the 
   );
   await resetDemo();
 });
+
+test("a public demo visit cannot turn a matching non-demo café into Kiln", async () => {
+  const demo = await ensureDemo();
+  assert.ok(demo);
+  const where = { id: demo.cafe.id };
+  await prisma.restaurant.update({ where, data: { isDemo: false } });
+  try {
+    assert.equal(await ensureDemo(), null);
+    assert.equal(await enterDemo(2, undefined), null);
+    assert.equal((await prisma.restaurant.findUniqueOrThrow({ where })).isDemo, false);
+  } finally {
+    await prisma.restaurant.update({ where, data: { isDemo: true } });
+  }
+});

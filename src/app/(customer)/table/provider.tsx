@@ -70,7 +70,7 @@ type Table = {
   /** False while the café can't be reached. */
   online: boolean;
   retry: () => void;
-  place: () => Promise<void>;
+  place: (onSent: (id: string) => void) => Promise<void>;
   /** The order is waiting for the guest to show they are in the café. */
   proving: boolean;
   setProving: (proving: boolean) => void;
@@ -164,7 +164,7 @@ export function TableProvider({
     setSheetId(id);
   }
 
-  async function place() {
+  async function place(onSent: (id: string) => void) {
     if (placing || !cart.count || cart.blocked) return;
     setPlacing(true);
     setProblem(null);
@@ -175,9 +175,11 @@ export function TableProvider({
         lines: saved.lines,
       });
       if (!("problem" in result)) {
-        store.clear();
         showView(result.view);
-        router.push(`${base}/orders/${result.orderId}`);
+        onSent(result.orderId);
+        // Another tab may already be building the next order.
+        if (store.get().key === saved.key) store.clear();
+        router.replace(`${base}/orders/${result.orderId}`);
       } else if (result.problem === "here") setProving(true);
       else if (result.problem === "gone") gone();
       else {

@@ -185,3 +185,12 @@ export const MenuSkeleton = () => (
 export const Loading = ({ label }: { label: string }) => (
   <div className="loading" role="status" aria-label={label} />
 );
+
+export function OrderInstructions() {
+  const { demo, seat } = useTable();
+  if (demo && seat === "over")
+    return <Link className="quiet" href="/demo">Pick a table to order again</Link>;
+  return seat === "over"
+    ? "Your bill is settled. Scan the code on your table to order again."
+    : "Sitting in the café? Scan the code on your table to order.";
+}

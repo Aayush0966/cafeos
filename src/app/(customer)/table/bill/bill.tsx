@@ -71,7 +71,7 @@ export function BillScreen() {
 
 /** Nothing left to pay. The table may still be open for another order. */
 function Paid({ visit }: { visit: VisitView }) {
-  const { base, cafe } = useTable();
+  const { base, cafe, demo } = useTable();
   return (
     <main className="panel">
       <h1 className="title">All settled</h1>
@@ -85,7 +85,11 @@ function Paid({ visit }: { visit: VisitView }) {
           <span>Bill</span>
           <strong>{money(visit.owed.total)}</strong>
         </p>
-        {visit.settled ? (
+        {demo && visit.settled ? (
+          <Link className="do do-line" href="/demo">
+            Pick another table
+          </Link>
+        ) : visit.settled ? (
           <p className="small">
             Would you like something else? Scan the code on your table again.
           </p>
