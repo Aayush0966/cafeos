@@ -48,7 +48,8 @@ export async function ensureDemo() {
       include: { tables: true, items: { select: { id: true } }, memberships: true },
     });
   } else if (!cafe.isDemo) {
-    await prisma.restaurant.update({ where: { id: cafe.id }, data: { isDemo: true } });
+    // Only the seed or migration can designate an existing café as the demo.
+    return null;
   }
   if (!cafe.tables.length) {
     await prisma.cafeTable.createMany({
@@ -95,15 +96,15 @@ export async function ensureDemo() {
       include: { memberships: { where: { restaurantId: cafe.id } } },
     });
   }
-  return {
-    cafe: (await demoCafe())!,
-    membershipId: owner.memberships[0].id,
-  };
+  const demo = await demoCafe();
+  return demo && { cafe: demo, membershipId: owner.memberships[0].id };
 }
 
 /** Sits the visitor at a Kiln table and opens a demo staff session for kitchen and cashier. */
 export async function enterDemo(tableNumber: number, heldSeat: string | undefined) {
-  const { cafe, membershipId } = await ensureDemo();
+  const demo = await ensureDemo();
+  if (!demo) return null;
+  const { cafe, membershipId } = demo;
   const table = cafe.tables.find((row) => row.number === tableNumber);
   if (!table) return null;
   const seatKey = await takeSeat(table.qrToken, heldSeat);

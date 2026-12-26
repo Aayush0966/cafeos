@@ -12,7 +12,7 @@ import {
 import { money } from "@/lib/menu";
 import { isMoving } from "@/lib/progress";
 import { ORDER_LINK } from "@/lib/visit";
-import { Face, Icon, Marks, Offline } from "../parts";
+import { Face, Icon, Marks, Offline, OrderInstructions } from "../parts";
 import { useTable, type Dish } from "../provider";
 import { cornerTop, isCalm, isCompact } from "../table";
 import { Sheet } from "./sheet";
@@ -163,9 +163,7 @@ export function Menu() {
         </div>
         {(seat === "reading" || seat === "over") && (
           <p className="foot scan-to-order">
-            {seat === "over"
-              ? "Your bill is settled. To order again, scan the code on your table."
-              : "Sitting in the café? Scan the code on your table to order."}
+            <OrderInstructions />
           </p>
         )}
         <Tray />

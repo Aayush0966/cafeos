@@ -10,7 +10,7 @@ import {
   type Option,
   type OptionGroup,
 } from "@/lib/menu";
-import { Face, Icon, Marks, Stepper } from "../parts";
+import { Face, Icon, Marks, OrderInstructions, Stepper } from "../parts";
 import { useTable, type Dish } from "../provider";
 
 /**
@@ -124,9 +124,7 @@ export function Sheet({ dish }: { dish: Dish }) {
         <div className="sheet-foot">
           {!canOrder ? (
             <p>
-              {seat === "over"
-                ? "Your bill is settled. Scan the code on your table to order again."
-                : "Sitting in the café? Scan the code on your table to order."}
+              <OrderInstructions />
             </p>
           ) : dish.isAvailable ? (
             <>

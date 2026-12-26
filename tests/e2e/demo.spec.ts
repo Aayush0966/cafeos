@@ -33,7 +33,10 @@ test("a visitor picks a demo table and places a real order", async ({ page }) =>
   await page.getByRole("button", { name: "Payment done" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Payment done" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page.getByRole("button", { name: new RegExp(`Close table ${table}`) })).toBeVisible();
+  await page.getByRole("button", { name: `Close table ${table}` }).click();
+  await page.getByRole("navigation", { name: "Demo" }).getByRole("link", { name: "Table", exact: true }).click();
+  await page.getByRole("link", { name: "Pick another table" }).click();
+  await expect(page.getByRole("heading", { name: "Pick a table" })).toBeVisible();
 });
 
 test("demo eSewa pays from the guest bill without the cashier", async ({ page }) => {
@@ -66,4 +69,47 @@ test("the landing page offers the demo and a setup booking", async ({ page }) =>
   await expect(page.getByRole("link", { name: "Try demo" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Book setup" }).first()).toBeVisible();
   await expect(page.getByText("Sign up free")).toHaveCount(0);
+});
+
+test("checkout fits a short screen and never flashes an empty cart after sending", async ({ page }) => {
+  const phone = test.info().project.name === "phone";
+  const table = phone ? 4 : 5;
+  await page.goto("/demo");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("button", { name: "Reset demo" }).click();
+  await page.getByRole("button", { name: `Table ${table}` }).click();
+  await page.getByRole("link", { name: "See the menu" }).click();
+  for (const name of ["Cappuccino", "Espresso", "Flat white", "Chicken momo"])
+    await add(page, name);
+  await page.getByRole("link", { name: /Your order/ }).click();
+  const send = page.getByRole("button", { name: "Place order" });
+  await expect(send).toBeInViewport({ ratio: 1 });
+  const sizes = phone ? [[320, 568], [667, 375]] : [[1280, 720], [1024, 580]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".total")).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
+  }
+  await page.getByRole("button", { name: "Remove Chicken momo" }).click();
+  await expect(page.locator(".total")).toContainText("Rs 840");
+  await expect(send).toBeInViewport({ ratio: 1 });
+
+  // A normal locator assertion after navigation would miss a one-frame flash.
+  await page.evaluate(() => {
+    // Next can keep the previous page mounted but hidden.
+    new MutationObserver(() => {
+      const headings = document.querySelectorAll("main h1");
+      for (const heading of headings)
+        if (heading.checkVisibility() && heading.textContent === "Nothing here yet")
+          document.body.dataset.emptyCartSeen = "true";
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await send.click();
+  await expect(page).toHaveURL(/\/table\/orders\//);
+  await expect(page.getByRole("heading", { name: "We’ve got your order" })).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute("data-empty-cart-seen", "true");
+  await expect(page.locator(".what li")).toHaveCount(3);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/table\/menu$/);
 });

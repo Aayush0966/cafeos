@@ -37,21 +37,25 @@ async function AtTable({ children }: { children: React.ReactNode }) {
         </p>
       </Notice>
     );
+  const visit = (
+    <TableProvider
+      base="/table"
+      cafe={await getMenuFor(seat)}
+      demo={seat.restaurant.isDemo}
+      table={{
+        id: seat.tableId,
+        number: seat.table.number,
+        findable: seat.restaurant.latitude !== null && seat.restaurant.longitude !== null,
+      }}
+    >
+      {children}
+    </TableProvider>
+  );
+  if (!seat.restaurant.isDemo) return visit;
   return (
     <>
-      {seat.restaurant.isDemo && <DemoStrip table={seat.table.number} />}
-      <TableProvider
-        base="/table"
-        cafe={await getMenuFor(seat)}
-        demo={seat.restaurant.isDemo}
-        table={{
-          id: seat.tableId,
-          number: seat.table.number,
-          findable: seat.restaurant.latitude !== null && seat.restaurant.longitude !== null,
-        }}
-      >
-        {children}
-      </TableProvider>
+      <DemoStrip table={seat.table.number} />
+      <div className="demo-space">{visit}</div>
     </>
   );
 }
